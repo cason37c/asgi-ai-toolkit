@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ai-toolkit"
+version = "0.1.0"
+description = "把任意 Python 服务的接口变成 AI 助手：工具声明、写操作确认、字段脱敏、全链路日志"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = ["structlog>=24", "httpx>=0.27"]
+
+[project.optional-dependencies]
+fastapi = ["fastapi>=0.110", "httpx>=0.27", "pydantic>=2"]
+litestar = ["litestar>=2.10", "httpx>=0.27", "msgspec>=0.18"]
+pydantic = ["pydantic>=2"]
+msgspec = ["msgspec>=0.18"]
+otel = ["opentelemetry-api>=1.20"]
+dev = ["pytest>=8", "pytest-asyncio>=0.23", "httpx>=0.27", "pydantic>=2", "msgspec>=0.18", "fastapi>=0.110", "litestar>=2.10", "opentelemetry-sdk>=1.20"]
+
+[tool.setuptools.packages.find]
+include = ["ai_toolkit*"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
