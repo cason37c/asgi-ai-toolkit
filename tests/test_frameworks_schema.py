@@ -13,7 +13,6 @@ from pydantic import BaseModel, Field
 from ai_toolkit.adapters.fastapi import AIToolkit
 from ai_toolkit.adapters.litestar import LitestarToolkit
 from ai_toolkit.core import (
-    JsonSchemaAdapter,
     ToolResult,
     ToolSpec,
     collector,

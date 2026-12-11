@@ -11,7 +11,6 @@ from ai_toolkit.adapters.fastapi import AIToolkit
 from ai_toolkit.core import (
     Executor,
     JsonSchemaAdapter,
-    ToolContext,
     ToolResult,
     ToolSpec,
     collector,

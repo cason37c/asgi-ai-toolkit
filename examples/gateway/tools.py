@@ -39,7 +39,7 @@ def _is_lead(ctx: ToolContext) -> bool:
 
 
 @tool(title="搜索订单", description="按关键词搜索订单，返回订单号、标题、金额、状态。", params=SearchQuery)
-async def order_search(ctx: ToolContext, args: SearchQuery):
+async def order_search(ctx: ToolContext, args: dict):
     async with upstream(
         "legacy", "GET", f"{BASE}/orders", params={"q": args["keyword"]}, client=_shared_client
     ) as resp:
@@ -48,9 +48,9 @@ async def order_search(ctx: ToolContext, args: SearchQuery):
 
 
 @tool(title="查订单", description="按订单号查询一笔订单的详情。", params=OrderQuery)
-async def order_get(ctx: ToolContext, args: OrderQuery):
+async def order_get(ctx: ToolContext, args: dict):
     async with upstream(
-        "legacy", "GET", f"{BASE}/orders/{args["order_id"]}", client=_shared_client
+        "legacy", "GET", f"{BASE}/orders/{args['order_id']}", client=_shared_client
     ) as resp:
         order = resp.json()["data"]
     return ToolResult.success(data=order, message=f"订单 {order['id']}：{order['status']}")
@@ -65,11 +65,11 @@ async def order_get(ctx: ToolContext, args: OrderQuery):
     risk="high",
     check=_is_lead,
 )
-async def order_refund(ctx: ToolContext, args: RefundArgs):
+async def order_refund(ctx: ToolContext, args: dict):
     async with upstream(
         "legacy",
         "POST",
-        f"{BASE}/orders/{args["order_id"]}/refund",
+        f"{BASE}/orders/{args['order_id']}/refund",
         params={"amount": args["amount"]},
         client=_shared_client,
     ) as resp:
@@ -83,9 +83,9 @@ async def order_refund(ctx: ToolContext, args: RefundArgs):
     params=CustomerQuery,
     mask={"phone": 4},
 )
-async def customer_get(ctx: ToolContext, args: CustomerQuery):
+async def customer_get(ctx: ToolContext, args: dict):
     async with upstream(
-        "legacy", "GET", f"{BASE}/customers/{args["customer_id"]}", client=_shared_client
+        "legacy", "GET", f"{BASE}/customers/{args['customer_id']}", client=_shared_client
     ) as resp:
         customer = resp.json()["data"]
 

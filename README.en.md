@@ -271,6 +271,11 @@ async def customer_get(ctx, args):
 
 > The original `payload` is never mutated — masking happens on a copy for the model channel.
 
+**Known limits**:
+
+- `message` is user-facing text and is not auto-masked — do not build it from secrets
+- If `data` is not a dict/list (e.g. a plain string), it is not masked
+
 ---
 
 ## Litestar
@@ -334,6 +339,8 @@ pytest -q
 
 Covers: chain integrity, argument validation, permissions, confirmation flow,
 masking, SSE, trace queries, framework × model matrix, OTel export, gateway flow.
+
+Verified on Python **3.10 and 3.12**.
 
 ---
 

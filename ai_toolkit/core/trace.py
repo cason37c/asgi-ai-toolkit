@@ -11,7 +11,7 @@ from collections import OrderedDict
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Any, Callable
+from typing import Any
 
 _trace_id: contextvars.ContextVar[str | None] = contextvars.ContextVar("ai_trace_id", default=None)
 _span_stack: contextvars.ContextVar[tuple[str, ...]] = contextvars.ContextVar(

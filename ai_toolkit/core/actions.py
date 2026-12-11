@@ -25,7 +25,7 @@ class PendingAction:
 
     @property
     def is_expired(self) -> bool:
-        return bool(self.expires_at) and time.time() > self.expires_at
+        return bool(self.expires_at) and time.time() >= self.expires_at
 
     @property
     def effective_status(self) -> str:

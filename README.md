@@ -260,6 +260,11 @@ async def customer_get(ctx, args):
 
 > 原始 `payload` 不会被改坏——脱敏只发生在模型通道的副本上。
 
+**已知边界**（别踩）：
+
+- `message` 是给用户看的文本，不做自动脱敏——别把敏感值拼进 message
+- `data` 不是 dict/list 时（例如纯字符串）不脱敏
+
 ---
 
 ## Litestar
@@ -322,6 +327,8 @@ pytest -q
 ```
 
 覆盖：链路完整性、参数校验、权限、确认流、脱敏、SSE、trace 查询。
+
+在 Python **3.10 与 3.12** 上验证通过。
 
 ---
 
