@@ -13,11 +13,11 @@ from types import SimpleNamespace
 
 from fastapi import FastAPI
 
-from ai_toolkit.adapters.fastapi import AIToolkit
-from ai_toolkit.core import JsonSchemaAdapter, ToolResult, tool
-from ai_toolkit.core.llm import LLMChunk, LLMClient
+from asgi_ai_toolkit.adapters.fastapi import AIToolkit
+from asgi_ai_toolkit.core import JsonSchemaAdapter, ToolResult, tool
+from asgi_ai_toolkit.core.llm import LLMChunk, LLMClient
 
-app = FastAPI(title="ai-toolkit demo")
+app = FastAPI(title="asgi-ai-toolkit demo")
 
 
 # ---------------------------------------------------------------- 工具

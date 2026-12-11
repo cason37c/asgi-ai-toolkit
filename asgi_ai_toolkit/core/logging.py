@@ -124,7 +124,7 @@ def _sanitize(fields: dict[str, Any]) -> dict[str, Any]:
 def emit(event: str, level: str = "info", **fields: Any) -> dict[str, Any]:
     """写一条结构化事件。"""
     record = {"event": event, **_sanitize(fields)}
-    log = structlog.get_logger("ai_toolkit")
+    log = structlog.get_logger("asgi_ai_toolkit")
     getattr(log, level if level in _LEVELS else "info")(**record)
     return record
 

@@ -13,8 +13,8 @@ import httpx
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse
 
-from ai_toolkit.adapters.fastapi import AIToolkit
-from ai_toolkit.core.llm import LLMChunk, LLMClient
+from asgi_ai_toolkit.adapters.fastapi import AIToolkit
+from asgi_ai_toolkit.core.llm import LLMChunk, LLMClient
 
 from . import tools
 from .mock_legacy import router as legacy_router

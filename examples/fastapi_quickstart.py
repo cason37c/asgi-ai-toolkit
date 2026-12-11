@@ -8,8 +8,8 @@
 from fastapi import FastAPI
 from pydantic import BaseModel, Field
 
-from ai_toolkit.adapters.fastapi import AIToolkit
-from ai_toolkit.core import ToolResult, tool
+from asgi_ai_toolkit.adapters.fastapi import AIToolkit
+from asgi_ai_toolkit.core import ToolResult, tool
 
 from .echo_llm import EchoLLM
 
@@ -23,5 +23,5 @@ async def order_get(ctx, args):
     return ToolResult.success(data={"id": args["order_id"], "status": "已发货"})
 
 
-app = FastAPI(title="FastAPI + ai-toolkit")
+app = FastAPI(title="FastAPI + asgi-ai-toolkit")
 AIToolkit(path="/api/ai", llm=EchoLLM()).install(app)

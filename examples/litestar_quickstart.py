@@ -6,8 +6,8 @@
 import msgspec
 from litestar import Litestar
 
-from ai_toolkit.adapters.litestar import LitestarToolkit
-from ai_toolkit.core import ToolResult, tool
+from asgi_ai_toolkit.adapters.litestar import LitestarToolkit
+from asgi_ai_toolkit.core import ToolResult, tool
 
 from .echo_llm import EchoLLM
 

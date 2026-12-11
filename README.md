@@ -1,8 +1,8 @@
-# ai-toolkit
+# asgi-ai-toolkit
 
 中文 · [English](README.en.md)
 
-[![CI](https://github.com/cason37c/ai-toolkit/actions/workflows/ci.yml/badge.svg)](https://github.com/cason37c/ai-toolkit/actions/workflows/ci.yml)
+[![CI](https://github.com/cason37c/asgi-ai-toolkit/actions/workflows/ci.yml/badge.svg)](https://github.com/cason37c/asgi-ai-toolkit/actions/workflows/ci.yml)
 
 给任意 Python 服务加一个 AI 助手：**声明工具的输入输出，就得到对话、确认、合规和全链路日志**。
 
@@ -16,17 +16,17 @@
 
 ```bash
 # FastAPI 项目
-pip install "ai-toolkit[fastapi] @ git+https://github.com/cason37c/ai-toolkit.git@v0.1.0"
+pip install "asgi-ai-toolkit[fastapi] @ git+https://github.com/cason37c/asgi-ai-toolkit.git@v0.1.0"
 
 # Litestar 项目
-pip install "ai-toolkit[litestar] @ git+https://github.com/cason37c/ai-toolkit.git@v0.1.0"
+pip install "asgi-ai-toolkit[litestar] @ git+https://github.com/cason37c/asgi-ai-toolkit.git@v0.1.0"
 ```
 
 本地开发：
 
 ```bash
-git clone https://github.com/cason37c/ai-toolkit.git
-cd ai-toolkit
+git clone https://github.com/cason37c/asgi-ai-toolkit.git
+cd asgi-ai-toolkit
 pip install -e ".[dev]"
 pytest -q
 ```
@@ -37,8 +37,8 @@ pytest -q
 
 ```python
 from fastapi import FastAPI
-from ai_toolkit.adapters.fastapi import AIToolkit
-from ai_toolkit.core import JsonSchemaAdapter, ToolResult, tool
+from asgi_ai_toolkit.adapters.fastapi import AIToolkit
+from asgi_ai_toolkit.core import JsonSchemaAdapter, ToolResult, tool
 
 app = FastAPI()
 
@@ -61,8 +61,8 @@ Litestar 版本（`examples/litestar_quickstart.py`）：
 ```python
 import msgspec
 from litestar import Litestar
-from ai_toolkit.adapters.litestar import LitestarToolkit
-from ai_toolkit.core import ToolResult, tool
+from asgi_ai_toolkit.adapters.litestar import LitestarToolkit
+from asgi_ai_toolkit.core import ToolResult, tool
 
 class OrderQuery(msgspec.Struct):
     order_id: int
@@ -102,8 +102,8 @@ uvicorn examples.litestar_quickstart:app --reload
 库不存策略、不存审计——只在这两个时机通知你。
 
 ```python
-from ai_toolkit.adapters.fastapi import AIToolkit
-from ai_toolkit.core import CallbackAuditSink, FieldMeta
+from asgi_ai_toolkit.adapters.fastapi import AIToolkit
+from asgi_ai_toolkit.core import CallbackAuditSink, FieldMeta
 
 # ① 脱敏规则从哪来：数据库、配置中心、代码都行
 class MyPolicy:
@@ -162,7 +162,7 @@ http.response
 4. 换 sink 接观测系统：`configure(sink=my_writer)`；或接 structlog 的 processor
 
 ```python
-from ai_toolkit.core import configure
+from asgi_ai_toolkit.core import configure
 configure(sink=my_writer, level="info", log_args=False)
 ```
 
@@ -203,7 +203,7 @@ class Customer(msgspec.Struct):
 不需要声明式封装：写普通函数，用 `upstream()` 收掉重复的超时/状态码/日志：
 
 ```python
-from ai_toolkit.core import upstream
+from asgi_ai_toolkit.core import upstream
 
 @tool(title="查订单", params=OrderQuery)
 async def order_get(ctx, args):
@@ -273,7 +273,7 @@ async def customer_get(ctx, args):
 
 ```python
 from litestar import Litestar
-from ai_toolkit.adapters.litestar import LitestarToolkit
+from asgi_ai_toolkit.adapters.litestar import LitestarToolkit
 
 ai = LitestarToolkit(path="/api/ai", llm=your_llm)
 app = Litestar(route_handlers=[ai.router], middleware=ai.middleware)
@@ -353,7 +353,7 @@ pip install -e ".[otel]"
 
 ```python
 from opentelemetry.sdk.trace import TracerProvider
-from ai_toolkit.core import otel
+from asgi_ai_toolkit.core import otel
 
 provider = TracerProvider()
 otel.configure(service_name="my-service", tracer_provider=provider)

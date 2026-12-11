@@ -7,8 +7,8 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from ai_toolkit.adapters.fastapi import AIToolkit
-from ai_toolkit.core import (
+from asgi_ai_toolkit.adapters.fastapi import AIToolkit
+from asgi_ai_toolkit.core import (
     Executor,
     JsonSchemaAdapter,
     ToolResult,
@@ -17,7 +17,7 @@ from ai_toolkit.core import (
     configure,
     registry,
 )
-from ai_toolkit.core.logging import MemorySink, reset
+from asgi_ai_toolkit.core.logging import MemorySink, reset
 
 
 class FakeLLM:
@@ -28,7 +28,7 @@ class FakeLLM:
         self.seen_tools: list[str] = []
 
     async def chat(self, messages, tools=None, parent=None):
-        from ai_toolkit.core.llm import LLMChunk
+        from asgi_ai_toolkit.core.llm import LLMChunk
 
         self.calls += 1
         self.seen_tools = [tool["function"]["name"] for tool in (tools or [])]

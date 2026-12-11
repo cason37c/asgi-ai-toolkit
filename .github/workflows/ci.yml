@@ -36,7 +36,7 @@ jobs:
         run: |
           python - <<'PY'
           import sys
-          import ai_toolkit.core as core
+          import asgi_ai_toolkit.core as core
 
           assert callable(core.tool)
           assert core.ToolSpec is not None
@@ -74,9 +74,9 @@ jobs:
 
           wheel = glob.glob("dist/*.whl")[0]
           names = zipfile.ZipFile(wheel).namelist()
-          assert any(n.startswith("ai_toolkit/core/") for n in names)
-          assert any(n.startswith("ai_toolkit/adapters/fastapi/") for n in names)
-          assert any(n.startswith("ai_toolkit/adapters/litestar/") for n in names)
+          assert any(n.startswith("asgi_ai_toolkit/core/") for n in names)
+          assert any(n.startswith("asgi_ai_toolkit/adapters/fastapi/") for n in names)
+          assert any(n.startswith("asgi_ai_toolkit/adapters/litestar/") for n in names)
           assert not any(n.startswith("tests/") for n in names), "tests 不应进 wheel"
           assert not any(n.startswith("examples/") for n in names), "examples 不应进 wheel"
           print(f"{wheel}: {len(names)} files")
@@ -89,4 +89,4 @@ jobs:
           print(f"{sdist}: {len(members)} files")
           PY
 
-      - run: python -c "import ai_toolkit; from ai_toolkit.core import tool, ToolSpec, Executor; print('installed', ai_toolkit.__version__)"
+      - run: python -c "import asgi_ai_toolkit; from asgi_ai_toolkit.core import tool, ToolSpec, Executor; print('installed', asgi_ai_toolkit.__version__)"

@@ -4,7 +4,7 @@ from __future__ import annotations
 import httpx
 import pytest
 
-from ai_toolkit.core import (
+from asgi_ai_toolkit.core import (
     FieldMeta,
     JsonSchemaAdapter,
     ToolResult,
@@ -14,8 +14,8 @@ from ai_toolkit.core import (
     configure,
     upstream,
 )
-from ai_toolkit.core.http import redact_url
-from ai_toolkit.core.logging import MemorySink, reset
+from asgi_ai_toolkit.core.http import redact_url
+from asgi_ai_toolkit.core.logging import MemorySink, reset
 
 
 @pytest.fixture(autouse=True)

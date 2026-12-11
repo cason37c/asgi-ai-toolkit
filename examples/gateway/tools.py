@@ -4,7 +4,7 @@ from __future__ import annotations
 import httpx
 from pydantic import BaseModel, Field
 
-from ai_toolkit.core import ToolContext, ToolResult, tool, upstream
+from asgi_ai_toolkit.core import ToolContext, ToolResult, tool, upstream
 
 BASE = "http://127.0.0.1:8080/legacy"
 

@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from ai_toolkit.core import (
+from asgi_ai_toolkit.core import (
     Executor,
     JsonSchemaAdapter,
     ToolContext,
@@ -17,7 +17,7 @@ from ai_toolkit.core import (
     set_trace_id,
     span,
 )
-from ai_toolkit.core.logging import MemorySink, configure, reset
+from asgi_ai_toolkit.core.logging import MemorySink, configure, reset
 
 pytest.importorskip("opentelemetry.sdk")
 
@@ -49,7 +49,7 @@ def _exporter():
 async def test_otel_spans_mirror_our_tree():
     configure(sink=MemorySink())
     exporter, provider = _exporter()
-    otel.configure(service_name="ai-toolkit-test", tracer_provider=provider)
+    otel.configure(service_name="asgi-ai-toolkit-test", tracer_provider=provider)
     set_trace_id("t-otel")
 
     async def handler(ctx, args):
@@ -84,7 +84,7 @@ async def test_otel_spans_mirror_our_tree():
 async def test_otel_records_error_status():
     configure(sink=MemorySink())
     exporter, provider = _exporter()
-    otel.configure(service_name="ai-toolkit-test", tracer_provider=provider)
+    otel.configure(service_name="asgi-ai-toolkit-test", tracer_provider=provider)
 
     async def handler(ctx, args):
         raise RuntimeError("upstream down")

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import pytest
 
-from ai_toolkit.core import (
+from asgi_ai_toolkit.core import (
     AuditEntry,
     CallbackAuditSink,
     DictPolicyProvider,
@@ -18,7 +18,7 @@ from ai_toolkit.core import (
     configure,
     registry,
 )
-from ai_toolkit.core.logging import MemorySink, reset
+from asgi_ai_toolkit.core.logging import MemorySink, reset
 
 
 @pytest.fixture(autouse=True)

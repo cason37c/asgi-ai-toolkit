@@ -5,9 +5,9 @@ import msgspec
 import pytest
 from pydantic import BaseModel, Field
 
-from ai_toolkit.core import JsonSchemaAdapter, ToolInputError
-from ai_toolkit.core.schema_msgspec import MsgspecAdapter
-from ai_toolkit.core.schema_pydantic import PydanticAdapter
+from asgi_ai_toolkit.core import JsonSchemaAdapter, ToolInputError
+from asgi_ai_toolkit.core.schema_msgspec import MsgspecAdapter
+from asgi_ai_toolkit.core.schema_pydantic import PydanticAdapter
 
 
 class BlockIp(BaseModel):

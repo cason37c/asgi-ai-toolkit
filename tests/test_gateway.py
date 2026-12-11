@@ -7,8 +7,8 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
-from ai_toolkit.core import collector, registry
-from ai_toolkit.core.logging import MemorySink, configure, reset
+from asgi_ai_toolkit.core import collector, registry
+from asgi_ai_toolkit.core.logging import MemorySink, configure, reset
 from examples.gateway import tools as gateway_tools
 from examples.gateway.app import create_app
 from examples.gateway.mock_legacy import ORDERS
@@ -22,7 +22,7 @@ class ScriptedLLM:
         self.calls = 0
 
     async def chat(self, messages, tools=None, parent=None):
-        from ai_toolkit.core.llm import LLMChunk
+        from asgi_ai_toolkit.core.llm import LLMChunk
 
         step = self.script[min(self.calls, len(self.script) - 1)]
         self.calls += 1

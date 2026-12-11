@@ -1,8 +1,8 @@
-# ai-toolkit
+# asgi-ai-toolkit
 
 [中文](README.md) · English
 
-[![CI](https://github.com/cason37c/ai-toolkit/actions/workflows/ci.yml/badge.svg)](https://github.com/cason37c/ai-toolkit/actions/workflows/ci.yml)
+[![CI](https://github.com/cason37c/asgi-ai-toolkit/actions/workflows/ci.yml/badge.svg)](https://github.com/cason37c/asgi-ai-toolkit/actions/workflows/ci.yml)
 
 Give any Python service an AI assistant: **declare a tool's input and output, and you get chat,
 confirmation, data compliance and full-chain logging.**
@@ -18,17 +18,17 @@ No PyPI — install from git, pinned by tag:
 
 ```bash
 # FastAPI project
-pip install "ai-toolkit[fastapi] @ git+https://github.com/cason37c/ai-toolkit.git@v0.1.0"
+pip install "asgi-ai-toolkit[fastapi] @ git+https://github.com/cason37c/asgi-ai-toolkit.git@v0.1.0"
 
 # Litestar project
-pip install "ai-toolkit[litestar] @ git+https://github.com/cason37c/ai-toolkit.git@v0.1.0"
+pip install "asgi-ai-toolkit[litestar] @ git+https://github.com/cason37c/asgi-ai-toolkit.git@v0.1.0"
 ```
 
 Local development:
 
 ```bash
-git clone https://github.com/cason37c/ai-toolkit.git
-cd ai-toolkit
+git clone https://github.com/cason37c/asgi-ai-toolkit.git
+cd asgi-ai-toolkit
 pip install -e ".[dev]"
 pytest -q
 ```
@@ -39,8 +39,8 @@ pytest -q
 
 ```python
 from fastapi import FastAPI
-from ai_toolkit.adapters.fastapi import AIToolkit
-from ai_toolkit.core import JsonSchemaAdapter, ToolResult, tool
+from asgi_ai_toolkit.adapters.fastapi import AIToolkit
+from asgi_ai_toolkit.core import JsonSchemaAdapter, ToolResult, tool
 
 app = FastAPI()
 
@@ -63,8 +63,8 @@ The Litestar version (`examples/litestar_quickstart.py`):
 ```python
 import msgspec
 from litestar import Litestar
-from ai_toolkit.adapters.litestar import LitestarToolkit
-from ai_toolkit.core import ToolResult, tool
+from asgi_ai_toolkit.adapters.litestar import LitestarToolkit
+from asgi_ai_toolkit.core import ToolResult, tool
 
 class OrderQuery(msgspec.Struct):
     order_id: int
@@ -104,8 +104,8 @@ These endpoints are mounted:
 The library stores neither policies nor audit records — it just calls you at two moments.
 
 ```python
-from ai_toolkit.adapters.fastapi import AIToolkit
-from ai_toolkit.core import CallbackAuditSink, FieldMeta
+from asgi_ai_toolkit.adapters.fastapi import AIToolkit
+from asgi_ai_toolkit.core import CallbackAuditSink, FieldMeta
 
 # 1) Where masking rules come from: a database, a config service, plain code
 class MyPolicy:
@@ -166,7 +166,7 @@ Logging is powered by **structlog**: one JSON object per line, with `trace_id` /
 4. Swap the sink to feed your observability stack: `configure(sink=my_writer)`
 
 ```python
-from ai_toolkit.core import configure
+from asgi_ai_toolkit.core import configure
 configure(sink=my_writer, level="info", log_args=False)
 ```
 
@@ -208,7 +208,7 @@ No declarative layer: write a normal function and let `upstream()` remove the
 repeated timeout / status / logging code:
 
 ```python
-from ai_toolkit.core import upstream
+from asgi_ai_toolkit.core import upstream
 
 @tool(title="Get order", params=OrderQuery)
 async def order_get(ctx, args):
@@ -284,7 +284,7 @@ async def customer_get(ctx, args):
 
 ```python
 from litestar import Litestar
-from ai_toolkit.adapters.litestar import LitestarToolkit
+from asgi_ai_toolkit.adapters.litestar import LitestarToolkit
 
 ai = LitestarToolkit(path="/api/ai", llm=your_llm)
 app = Litestar(route_handlers=[ai.router], middleware=ai.middleware)
@@ -366,7 +366,7 @@ pip install -e ".[otel]"
 
 ```python
 from opentelemetry.sdk.trace import TracerProvider
-from ai_toolkit.core import otel
+from asgi_ai_toolkit.core import otel
 
 provider = TracerProvider()
 otel.configure(service_name="my-service", tracer_provider=provider)

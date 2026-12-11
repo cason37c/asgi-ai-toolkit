@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from ai_toolkit.core import (
+from asgi_ai_toolkit.core import (
     Executor,
     FieldMeta,
     JsonSchemaAdapter,
@@ -21,7 +21,7 @@ from ai_toolkit.core import (
     set_trace_id,
     span,
 )
-from ai_toolkit.core.logging import MemorySink, reset
+from asgi_ai_toolkit.core.logging import MemorySink, reset
 
 
 @pytest.fixture(autouse=True)
@@ -183,7 +183,7 @@ def test_policy_masks_and_blocks_fields():
 
 
 def test_logs_never_contain_argument_values():
-    from ai_toolkit.core.logging import keys_only
+    from asgi_ai_toolkit.core.logging import keys_only
 
     sink = MemorySink()
     configure(sink=sink)
@@ -214,7 +214,7 @@ def test_structlog_backend_injects_trace_context():
 async def test_upstream_helper_logs_and_spans():
     import httpx
 
-    from ai_toolkit.core import upstream
+    from asgi_ai_toolkit.core import upstream
 
     sink = MemorySink()
     configure(sink=sink)
@@ -245,7 +245,7 @@ async def test_upstream_error_is_normalized():
     import httpx
     import pytest as _pytest
 
-    from ai_toolkit.core import UpstreamError, upstream
+    from asgi_ai_toolkit.core import UpstreamError, upstream
 
     def handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(500, text="boom")

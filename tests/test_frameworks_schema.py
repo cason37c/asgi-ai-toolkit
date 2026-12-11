@@ -10,9 +10,9 @@ from litestar.plugins.pydantic import PydanticPlugin
 from litestar.testing import TestClient as LitestarClient
 from pydantic import BaseModel, Field
 
-from ai_toolkit.adapters.fastapi import AIToolkit
-from ai_toolkit.adapters.litestar import LitestarToolkit
-from ai_toolkit.core import (
+from asgi_ai_toolkit.adapters.fastapi import AIToolkit
+from asgi_ai_toolkit.adapters.litestar import LitestarToolkit
+from asgi_ai_toolkit.core import (
     ToolResult,
     ToolSpec,
     collector,
@@ -20,9 +20,9 @@ from ai_toolkit.core import (
     register,
     registry,
 )
-from ai_toolkit.core.logging import MemorySink, reset
-from ai_toolkit.core.schema_msgspec import MsgspecAdapter
-from ai_toolkit.core.schema_pydantic import PydanticAdapter
+from asgi_ai_toolkit.core.logging import MemorySink, reset
+from asgi_ai_toolkit.core.schema_msgspec import MsgspecAdapter
+from asgi_ai_toolkit.core.schema_pydantic import PydanticAdapter
 
 
 class PydanticQuery(BaseModel):

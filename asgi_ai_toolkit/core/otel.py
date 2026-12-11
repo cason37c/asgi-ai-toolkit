@@ -30,7 +30,7 @@ def is_enabled() -> bool:
     return _enabled and _AVAILABLE
 
 
-def configure(service_name: str = "ai-toolkit", tracer_provider=None) -> None:
+def configure(service_name: str = "asgi-ai-toolkit", tracer_provider=None) -> None:
     """启用 OTel 导出；tracer_provider 不传则用全局的。"""
     if not _AVAILABLE:
         raise RuntimeError("需要先安装 opentelemetry-api")

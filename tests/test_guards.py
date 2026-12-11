@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from ai_toolkit.core import (
+from asgi_ai_toolkit.core import (
     Executor,
     JsonSchemaAdapter,
     MemoryActionStore,
@@ -15,8 +15,8 @@ from ai_toolkit.core import (
     collector,
     registry,
 )
-from ai_toolkit.core.logging import configure, reset
-from ai_toolkit.core.logging import MemorySink
+from asgi_ai_toolkit.core.logging import configure, reset
+from asgi_ai_toolkit.core.logging import MemorySink
 
 
 @pytest.fixture(autouse=True)

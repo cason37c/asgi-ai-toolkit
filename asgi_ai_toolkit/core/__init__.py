@@ -1,4 +1,4 @@
-"""ai_toolkit.core —— 与 Web 框架无关的工具层。"""
+"""asgi_ai_toolkit.core —— 与 Web 框架无关的工具层。"""
 from .actions import MemoryActionStore, PendingAction
 from .audit import AuditEntry, AuditSink, CallbackAuditSink, MemoryAuditSink
 from .decorators import adapt_schema, tool

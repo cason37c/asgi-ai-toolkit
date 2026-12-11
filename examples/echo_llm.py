@@ -1,7 +1,7 @@
 """没配模型时的兜底：不调用真实模型，只回显，用来验证链路。"""
 from __future__ import annotations
 
-from ai_toolkit.core.llm import LLMChunk
+from asgi_ai_toolkit.core.llm import LLMChunk
 
 
 class EchoLLM:
