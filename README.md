@@ -8,9 +8,26 @@
 
 ## 安装
 
+不发 PyPI，直接从 git 装，按 tag 锁版本：
+
 ```bash
-pip install -e ".[fastapi]"     # 或 ".[litestar]"
+# FastAPI 项目
+pip install "ai-toolkit[fastapi] @ git+https://github.com/<you>/ai-toolkit.git@v0.1.0"
+
+# Litestar 项目
+pip install "ai-toolkit[litestar] @ git+https://github.com/<you>/ai-toolkit.git@v0.1.0"
 ```
+
+本地开发：
+
+```bash
+git clone https://github.com/<you>/ai-toolkit.git
+cd ai-toolkit
+pip install -e ".[dev]"
+pytest -q
+```
+
+> 升级就把 `@v0.1.0` 换成新 tag；要跟最新代码就去掉 `@v0.1.0`。
 
 ## 30 秒接入
 
