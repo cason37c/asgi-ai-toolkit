@@ -14,16 +14,16 @@
 
 ```bash
 # FastAPI 项目
-pip install "ai-toolkit[fastapi] @ git+https://github.com/<you>/ai-toolkit.git@v0.1.0"
+pip install "ai-toolkit[fastapi] @ git+https://github.com/cason37c/ai-toolkit.git@v0.1.0"
 
 # Litestar 项目
-pip install "ai-toolkit[litestar] @ git+https://github.com/<you>/ai-toolkit.git@v0.1.0"
+pip install "ai-toolkit[litestar] @ git+https://github.com/cason37c/ai-toolkit.git@v0.1.0"
 ```
 
 本地开发：
 
 ```bash
-git clone https://github.com/<you>/ai-toolkit.git
+git clone https://github.com/cason37c/ai-toolkit.git
 cd ai-toolkit
 pip install -e ".[dev]"
 pytest -q

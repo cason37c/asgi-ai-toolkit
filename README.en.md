@@ -16,16 +16,16 @@ No PyPI — install from git, pinned by tag:
 
 ```bash
 # FastAPI project
-pip install "ai-toolkit[fastapi] @ git+https://github.com/<you>/ai-toolkit.git@v0.1.0"
+pip install "ai-toolkit[fastapi] @ git+https://github.com/cason37c/ai-toolkit.git@v0.1.0"
 
 # Litestar project
-pip install "ai-toolkit[litestar] @ git+https://github.com/<you>/ai-toolkit.git@v0.1.0"
+pip install "ai-toolkit[litestar] @ git+https://github.com/cason37c/ai-toolkit.git@v0.1.0"
 ```
 
 Local development:
 
 ```bash
-git clone https://github.com/<you>/ai-toolkit.git
+git clone https://github.com/cason37c/ai-toolkit.git
 cd ai-toolkit
 pip install -e ".[dev]"
 pytest -q
