@@ -328,7 +328,7 @@ pytest -q
 
 覆盖：链路完整性、参数校验、权限、确认流、脱敏、SSE、trace 查询。
 
-在 Python **3.10 与 3.12** 上验证通过。
+在 Python **3.10 与 3.12** 上验证通过。CI 每次 push 跑这两个版本，另外检查 base 安装（不装 Web 框架也能 import core）和 wheel 内容。
 
 ---
 

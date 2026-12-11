@@ -340,7 +340,8 @@ pytest -q
 Covers: chain integrity, argument validation, permissions, confirmation flow,
 masking, SSE, trace queries, framework × model matrix, OTel export, gateway flow.
 
-Verified on Python **3.10 and 3.12**.
+Verified on Python **3.10 and 3.12**. CI runs both versions on every push, plus a base
+install check (core imports without a web framework) and a wheel content check.
 
 ---
 
