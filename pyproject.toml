@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "asgi-ai-toolkit"
-version = "0.1.0"
+version = "0.2.0"
 description = "Give any Python service an AI assistant: tool declarations, write confirmation, field masking, full-chain logging"
 readme = "README.md"
 requires-python = ">=3.10"

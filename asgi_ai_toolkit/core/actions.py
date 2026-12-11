@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import time
 import uuid
+from copy import deepcopy
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
@@ -38,7 +39,7 @@ class PendingAction:
             "action_id": self.id,
             "tool": self.tool,
             "title": self.title,
-            "args": self.args,
+            "args": deepcopy(self.args),
             "status": self.effective_status,
             "expires_at": self.expires_at,
         }
@@ -49,7 +50,9 @@ class ActionStore(Protocol):
 
     async def get(self, action_id: str) -> PendingAction | None: ...
 
-    async def decide(self, action_id: str, ok: bool) -> PendingAction | None: ...
+    async def transition(self, action_id: str, *, expected_status: str, status: str) -> bool:
+        """原子地比较 effective_status（含过期判断）并更新，只有实际更新才返回 True。"""
+        ...
 
 
 class MemoryActionStore:
@@ -61,6 +64,8 @@ class MemoryActionStore:
 
     async def create(self, action: PendingAction) -> PendingAction:
         action.id = action.id or uuid.uuid4().hex
+        if action.id in self._items:
+            raise ValueError("动作 ID 已存在")
         action.expires_at = action.expires_at or (time.time() + self.ttl)
         self._items[action.id] = action
         emit(
@@ -75,15 +80,19 @@ class MemoryActionStore:
     async def get(self, action_id: str) -> PendingAction | None:
         return self._items.get(action_id)
 
-    async def decide(self, action_id: str, ok: bool) -> PendingAction | None:
+    async def transition(self, action_id: str, *, expected_status: str, status: str) -> bool:
         action = self._items.get(action_id)
-        if action is None:
-            return None
-        if action.effective_status != "pending":
-            return action
-        action.status = "confirmed" if ok else "rejected"
-        emit("action.decided", action_id=action.id, tool=action.tool, ok=ok)
-        return action
+        if action is None or action.effective_status != expected_status:
+            return False
+        action.status = status
+        return True
+
+    async def decide(self, action_id: str, ok: bool) -> PendingAction | None:
+        """兼容旧版直接调用存储的用法。执行器使用 transition。"""
+        status = "confirmed" if ok else "rejected"
+        if await self.transition(action_id, expected_status="pending", status=status):
+            emit("action.decided", action_id=action_id, tool=self._items[action_id].tool, ok=ok)
+        return self._items.get(action_id)
 
     def clear(self) -> None:
         self._items.clear()

@@ -106,10 +106,12 @@ def build_router(ai: AIToolkit) -> APIRouter:
 
     @router.get("/actions/{action_id}")
     async def action_status(action_id: str, request: Request):
-        action = await ai.executor.action_store.get(action_id)
+        user = await ai.resolve_user(request)
+        surface = request.headers.get("X-AI-Surface") or "app"
+        action = await ai.executor.action_status(action_id, _context(surface, user, request))
         if action is None:
             return JSONResponse({"error": "not_found"}, status_code=404)
-        return action.as_dict()
+        return action
 
     @router.post("/actions/{action_id}/confirm")
     async def action_confirm(action_id: str, request: Request):

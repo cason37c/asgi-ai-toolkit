@@ -16,10 +16,10 @@
 
 ```bash
 # FastAPI 项目
-pip install "asgi-ai-toolkit[fastapi] @ git+https://github.com/cason37c/asgi-ai-toolkit.git@v0.1.0"
+pip install "asgi-ai-toolkit[fastapi] @ git+https://github.com/cason37c/asgi-ai-toolkit.git@v0.2.0"
 
 # Litestar 项目
-pip install "asgi-ai-toolkit[litestar] @ git+https://github.com/cason37c/asgi-ai-toolkit.git@v0.1.0"
+pip install "asgi-ai-toolkit[litestar] @ git+https://github.com/cason37c/asgi-ai-toolkit.git@v0.2.0"
 ```
 
 本地开发：
@@ -31,7 +31,7 @@ pip install -e ".[dev]"
 pytest -q
 ```
 
-> 升级就把 `@v0.1.0` 换成新 tag；要跟最新代码就去掉 `@v0.1.0`。
+> 将 `@v0.2.0` 换成其他标签即可锁定对应版本。去掉标签会跟随 `main`。
 
 ## 30 秒接入
 
@@ -226,7 +226,11 @@ async def refund(ctx, args): ...
 模型调用时不会执行，而是返回 `pending_action_id`；前端确认后走
 `POST /actions/{id}/confirm` 才真正执行。动作默认 10 分钟过期。
 
-`check=` 做权限判定，没权限的工具**不会出现在模型看到的工具列表里**。
+`check=` 和 `surface` 同时约束工具列表、详情和执行。`@tool` 默认用函数名注册，重名时报错，可用 `name=` 指定唯一名称。
+
+待确认动作要求 `user_resolver` 提供稳定的 `user.id`。发起人使用同一个 `surface` 查询、确认或取消动作。
+查询状态可以区分 `pending`、`executing`、`succeeded`、`failed`、`unknown`、`rejected` 和 `expired`。
+下游执行结果无法确定时会记录 `unknown`，需要核对业务结果。工具可把 `ctx.action_id` 传给支持幂等的下游接口。
 
 ---
 
@@ -253,6 +257,7 @@ async def customer_get(ctx, args):
 ```
 
 - **任意层级**的同名字段都会打码：`{"customer": {"phone": ...}}`、`[{"phone": ...}]` 都覆盖
+- `mask=0` 遮盖整个值，正整数表示最多保留的尾部字符数。
 - 也可以用点号精确指定：`mask={"customer.phone": 4}`（顶层的 `phone` 不受影响）
 - 上游调用日志里的 URL 会去掉 userinfo，query 值一律变成 `***`：
 

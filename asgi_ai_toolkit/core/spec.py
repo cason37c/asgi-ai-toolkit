@@ -26,6 +26,10 @@ class FieldMeta:
     mask: int | None = None      # 保留末几位，其余用 * 代替
     block: bool = False          # 整个值替换为 [已屏蔽]
 
+    def __post_init__(self) -> None:
+        if self.mask is not None and (not isinstance(self.mask, int) or self.mask < 0):
+            raise ValueError("mask 必须是非负整数")
+
 
 @dataclass
 class ToolContext:
@@ -36,6 +40,7 @@ class ToolContext:
     surface: str = "app"
     trace_id: str | None = None
     extra: dict[str, Any] = field(default_factory=dict)
+    action_id: str | None = None  # 确认执行时的动作 ID，可作为下游幂等键
 
     def has_role(self, *roles: str) -> bool:
         getter = getattr(self.user, "roles", None)

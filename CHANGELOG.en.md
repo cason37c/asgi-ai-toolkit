@@ -2,6 +2,15 @@
 
 [中文](CHANGELOG.md) · English
 
+## 0.2.0
+
+- Tool listing, details, and execution share one permission check. Reading, confirming, and rejecting pending actions requires a matching user ID and surface.
+- Write confirmation uses atomic state transitions. Action status can report `executing`, `succeeded`, `failed`, or `unknown`. Handlers can use `ctx.action_id` as a downstream idempotency key.
+- `mask=0` masks the entire field. Only the projected tool result enters the model context.
+- `@tool` raises `ToolNameConflict` on duplicate registration. Set a unique `name=` for each tool.
+
+To upgrade, configure a `user_resolver` that supplies a stable user ID for writes that require confirmation. Custom `ActionStore` implementations need `transition(action_id, *, expected_status, status)` to check the current status and expiration and apply the update atomically.
+
 ## 0.1.0
 
 First usable release, installed from git.

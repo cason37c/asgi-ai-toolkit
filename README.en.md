@@ -18,10 +18,10 @@ No PyPI — install from git, pinned by tag:
 
 ```bash
 # FastAPI project
-pip install "asgi-ai-toolkit[fastapi] @ git+https://github.com/cason37c/asgi-ai-toolkit.git@v0.1.0"
+pip install "asgi-ai-toolkit[fastapi] @ git+https://github.com/cason37c/asgi-ai-toolkit.git@v0.2.0"
 
 # Litestar project
-pip install "asgi-ai-toolkit[litestar] @ git+https://github.com/cason37c/asgi-ai-toolkit.git@v0.1.0"
+pip install "asgi-ai-toolkit[litestar] @ git+https://github.com/cason37c/asgi-ai-toolkit.git@v0.2.0"
 ```
 
 Local development:
@@ -33,7 +33,7 @@ pip install -e ".[dev]"
 pytest -q
 ```
 
-> To upgrade, point at a newer tag; drop `@v0.1.0` to follow `main`.
+> Replace `@v0.2.0` to pin another version. Omit the tag to follow `main`.
 
 ## 30-second setup
 
@@ -234,8 +234,14 @@ The model's call is not executed; it returns a `pending_action_id`. The frontend
 confirms via `POST /actions/{id}/confirm` and only then does it run. Actions expire
 after 10 minutes by default.
 
-`check=` decides permissions — a tool you may not use **never appears in the list the
-model sees**.
+`check=` and `surface` govern the tool list, tool details, and execution. `@tool`
+defaults to the function name and rejects duplicates. Set a unique `name=` when needed.
+
+For writes that require confirmation, `user_resolver` must supply a stable `user.id`.
+The requester uses the same `surface` to read, confirm, or reject the action.
+Status can be `pending`, `executing`, `succeeded`, `failed`, `unknown`, `rejected`, or
+`expired`. Check the downstream system if the status is `unknown`. The handler can
+pass `ctx.action_id` as an idempotency key to a downstream API that supports one.
 
 ---
 
@@ -264,6 +270,7 @@ async def customer_get(ctx, args):
 
 - Fields with a matching **name at any depth** are masked: `{"customer": {"phone": ...}}`
   and `[{"phone": ...}]` are both covered
+- `mask=0` masks the entire value. A positive integer sets the maximum number of visible trailing characters.
 - Dot paths give precision: `mask={"customer.phone": 4}` leaves a top-level `phone` alone
 - Upstream log URLs drop userinfo and mask every query value:
 

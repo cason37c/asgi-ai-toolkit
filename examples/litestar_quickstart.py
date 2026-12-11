@@ -16,7 +16,7 @@ class OrderQuery(msgspec.Struct):
     order_id: int
 
 
-@tool(title="查订单", description="按订单号查询订单状态。", params=OrderQuery)
+@tool(name="litestar_quickstart_order_get", title="查订单", description="按订单号查询订单状态。", params=OrderQuery)
 async def order_get(ctx, args):
     return ToolResult.success(data={"id": args["order_id"], "status": "已发货"})
 

@@ -1,6 +1,8 @@
 """合规：嵌套字段打码、上游 URL 脱敏。"""
 from __future__ import annotations
 
+import json
+
 import httpx
 import pytest
 
@@ -12,10 +14,14 @@ from asgi_ai_toolkit.core import (
     apply_policy,
     collector,
     configure,
+    registry,
     upstream,
 )
+from asgi_ai_toolkit.core.agent import ChatAgent
 from asgi_ai_toolkit.core.http import redact_url
+from asgi_ai_toolkit.core.llm import LLMChunk
 from asgi_ai_toolkit.core.logging import MemorySink, reset
+from asgi_ai_toolkit.core.spec import ToolContext
 
 
 @pytest.fixture(autouse=True)
@@ -76,6 +82,58 @@ def test_ui_channel_survives_masking():
 
     assert "ui" not in llm, "ui 通道不能进模型"
     assert payload["ui"]["props"]["fields"][0]["value"] == "13800001234", "原始 payload 不应被改坏"
+
+
+@pytest.mark.parametrize("missing_model_payload", [False, True])
+async def test_model_receives_only_the_model_payload(missing_model_payload):
+    phone = "13800001234"
+
+    def handler(ctx, args):
+        return ToolResult.success(data={"phone": phone}, ui={"phone": phone})
+
+    class Model:
+        async def chat(self, messages, tools=None, parent=None):
+            if messages[-1]["role"] == "user":
+                yield LLMChunk(tool_calls=[{"id": "call", "name": "customer", "arguments": "{}"}])
+            else:
+                self.tool_message = json.loads(messages[-1]["content"])
+                yield LLMChunk(tokens=["完成"])
+
+    class ExecutorWithoutModelPayload:
+        async def execute(self, spec, args, ctx):
+            return handler(ctx, args)
+
+    spec = ToolSpec(
+        name="customer",
+        handler=handler,
+        schema=JsonSchemaAdapter({"type": "object", "properties": {}}),
+        data_meta={"phone": FieldMeta(mask=0)},
+    )
+    model = Model()
+    executor = ExecutorWithoutModelPayload() if missing_model_payload else None
+    registry.register(spec)
+    try:
+        events = [
+            event async for event in ChatAgent(model, executor=executor).run(
+                [{"role": "user", "content": "查客户"}], ToolContext()
+            )
+        ]
+    finally:
+        registry.unregister(spec.name)
+
+    result = next(event["data"] for event in events if event["event"] == "tool_result")
+    assert result["data"]["phone"] == result["ui"]["phone"] == phone
+    assert "ui" not in model.tool_message
+    assert phone not in json.dumps(model.tool_message)
+    if missing_model_payload:
+        assert model.tool_message["error"] == "tool_result_unavailable"
+    else:
+        assert model.tool_message["data"]["phone"] == "*" * len(phone)
+
+
+def test_negative_field_mask_is_rejected():
+    with pytest.raises(ValueError, match="mask"):
+        FieldMeta(mask=-1)
 
 
 def test_redact_url_strips_userinfo_and_query_values():

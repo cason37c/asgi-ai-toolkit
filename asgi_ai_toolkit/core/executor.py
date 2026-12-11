@@ -1,11 +1,14 @@
-"""执行器：校验 → 鉴权 → 确认 → 执行 → 合规 → 审计。
+"""执行器：鉴权 → 校验 → 确认 → 执行 → 合规 → 审计。
 
 全链路日志在这里闭环：每个阶段都有 span 和结构化事件。
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import time
+from copy import deepcopy
+from dataclasses import replace
 from typing import Any
 
 from .actions import ActionStore, MemoryActionStore, PendingAction
@@ -13,6 +16,7 @@ from .audit import AuditEntry, AuditSink
 from .logging import emit
 from .policy import apply_policy
 from .policy_provider import PolicyProvider, resolve_meta
+from .registry import can_use_tool, get as get_tool
 from .schema import ToolInputError
 from .spec import FieldMeta, ToolContext, ToolResult, ToolSpec
 from .trace import get_parent_span, get_trace_id, span
@@ -41,10 +45,29 @@ class Executor:
         parent = (ctx.extra or {}).get("span_parent")
         with span("tool.execute", parent=parent, tool=spec.name, kind=spec.kind.value):
             result, meta = await self._execute(spec, args, ctx, confirmed=confirmed)
+            payload = {"ok": result.ok, "data": result.data, "message": result.message}
+            if result.error is not None:
+                payload["error"] = result.error.code
+            if result.pending_action_id:
+                payload.update(pending_action_id=result.pending_action_id, status="pending_confirm")
+            model_payload, mode = apply_policy(spec, payload, meta=meta)
+            emit(
+                "policy.apply",
+                tool=spec.name,
+                mode=mode,
+                masked_fields=[key for key in meta if _is_masked(meta[key])],
+            )
+            emit(
+                "tool.result",
+                tool=spec.name,
+                ok=result.ok,
+                latency_ms=round((time.perf_counter() - started) * 1000, 1),
+                bytes=len(json.dumps(model_payload, ensure_ascii=False, default=str)),
+            )
 
         if self.audit_sink is not None:
             await self._audit(spec, result, ctx, started, meta)
-        return result
+        return replace(result, model_payload=model_payload)
 
     async def _execute(
         self,
@@ -54,11 +77,17 @@ class Executor:
         *,
         confirmed: bool,
     ) -> tuple[ToolResult, dict[str, FieldMeta]]:
-        started = time.perf_counter()
-        meta = await self._meta_for(spec)
         emit("tool.call", tool=spec.name, kind=spec.kind.value, args_keys=sorted(args))
 
-        # 1) 参数校验
+        # 1) 权限
+        with span("tool.check", tool=spec.name):
+            allowed = can_use_tool(spec, ctx)
+        emit("tool.check", tool=spec.name, allowed=allowed, skipped=spec.check is None)
+        if not allowed:
+            return ToolResult.denied(), {}
+
+        # 2) 参数校验
+        meta = await self._meta_for(spec)
         try:
             with span("tool.validate", tool=spec.name):
                 args = spec.schema.validate(dict(args))
@@ -67,24 +96,17 @@ class Executor:
             emit("tool.validate", level="warning", tool=spec.name, ok=False, errors=exc.errors)
             return ToolResult.failure("invalid_args", str(exc)), meta
 
-        # 2) 权限
-        if spec.check is not None:
-            with span("tool.check", tool=spec.name):
-                allowed = bool(spec.check(ctx))
-            emit("tool.check", tool=spec.name, allowed=allowed)
-            if not allowed:
-                return ToolResult.denied(), meta
-        else:
-            emit("tool.check", tool=spec.name, allowed=True, skipped=True)
-
         # 3) 写操作挂起
         if spec.needs_confirm and not confirmed:
+            user_id = _user_id(ctx)
+            if not user_id:
+                return ToolResult.denied("需要登录后才能发起待确认动作"), meta
             action = await self.action_store.create(
                 PendingAction(
                     id="",
                     tool=spec.name,
-                    args=args,
-                    user_id=str(getattr(ctx.user, "id", "") or ""),
+                    args=deepcopy(args),
+                    user_id=user_id,
                     surface=ctx.surface,
                     trace_id=get_trace_id() or "",
                     title=spec.title or spec.name,
@@ -119,31 +141,11 @@ class Executor:
                 latency_ms=round((time.perf_counter() - run_started) * 1000, 1),
                 error=f"{type(exc).__name__}: {exc}",
             )
-            return ToolResult.failure("tool_error", f"{type(exc).__name__}: {exc}"), meta
+            return ToolResult.failure("tool_error", "工具执行失败"), meta
 
         if not isinstance(result, ToolResult):
             result = ToolResult.success(data=result)
 
-        # 5) 合规
-        payload: dict[str, Any] = {"ok": result.ok, "data": result.data, "message": result.message}
-        if result.ui is not None:
-            payload["ui"] = result.ui
-        llm_payload, mode = apply_policy(spec, payload, meta=meta)
-        result.model_payload = llm_payload
-        emit(
-            "policy.apply",
-            tool=spec.name,
-            mode=mode,
-            masked_fields=[key for key in meta if _is_masked(meta[key])],
-        )
-
-        emit(
-            "tool.result",
-            tool=spec.name,
-            ok=result.ok,
-            latency_ms=round((time.perf_counter() - started) * 1000, 1),
-            bytes=len(json.dumps(llm_payload, ensure_ascii=False, default=str)),
-        )
         return result, meta
 
     async def _meta_for(self, spec: ToolSpec) -> dict[str, FieldMeta]:
@@ -182,7 +184,7 @@ class Executor:
             latency_ms=round((time.perf_counter() - started) * 1000, 1),
             trace_id=get_trace_id(),
             span_id=get_parent_span(),
-            user_id=str(getattr(ctx.user, "id", "") or ""),
+            user_id=_user_id(ctx),
             surface=ctx.surface,
             args_keys=[],
             masked_fields=sorted(key for key, value in meta.items() if _is_masked(value)),
@@ -193,27 +195,65 @@ class Executor:
         except Exception as exc:  # noqa: BLE001 - 审计失败不能影响业务
             emit("audit.error", level="error", error=f"{type(exc).__name__}: {exc}")
 
-    async def confirm(self, action_id: str, ctx: ToolContext, ok: bool = True) -> ToolResult:
-        from . import registry
+    async def action_status(self, action_id: str, ctx: ToolContext) -> dict[str, Any] | None:
+        action = await self.action_store.get(action_id)
+        if action is None or not _owns_action(action, ctx):
+            return None
+        return action.as_dict()
 
+    async def confirm(self, action_id: str, ctx: ToolContext, ok: bool = True) -> ToolResult:
         action = await self.action_store.get(action_id)
         if action is None:
             return ToolResult.failure("not_found", "动作不存在")
-        if action.user_id and str(getattr(ctx.user, "id", "") or "") != action.user_id:
-            return ToolResult.denied("只能确认自己发起的操作")
+        if not _owns_action(action, ctx):
+            return ToolResult.denied("只能处理在同一入口由自己发起的动作")
         if action.effective_status != "pending":
             return ToolResult.failure("not_pending", f"动作状态是 {action.effective_status}")
 
-        await self.action_store.decide(action_id, ok)
-        if not ok:
+        spec = get_tool(action.tool) if ok else None
+        if ok:
+            if spec is None or not spec.needs_confirm:
+                return ToolResult.failure("not_found", "待确认工具已不可用")
+            if not can_use_tool(spec, ctx):
+                return ToolResult.denied()
+
+        status = "executing" if ok else "rejected"
+        changed = await self.action_store.transition(action_id, expected_status="pending", status=status)
+        if not changed:
+            return ToolResult.failure("not_pending", "动作已处理或已过期")
+        if spec is None:
+            emit("action.decided", action_id=action_id, tool=action.tool, ok=False)
             return ToolResult.success(
                 data={"action_id": action_id, "status": "rejected"}, message="已取消"
             )
 
-        spec = registry.get(action.tool)
-        if spec is None:
-            return ToolResult.failure("not_found", "工具已不存在")
-        return await self.execute(spec, action.args, ctx, confirmed=True)
+        try:
+            emit("action.decided", action_id=action_id, tool=action.tool, ok=True)
+            action_ctx = replace(ctx, action_id=action_id)
+            result = await self.execute(spec, deepcopy(action.args), action_ctx, confirmed=True)
+        except (Exception, asyncio.CancelledError):
+            await self.action_store.transition(action_id, expected_status="executing", status="unknown")
+            raise
+
+        if result.ok:
+            status = "succeeded"
+        elif result.error is not None and result.error.code == "tool_error":
+            status = "unknown"
+        else:
+            status = "failed"
+        if not await self.action_store.transition(action_id, expected_status="executing", status=status):
+            return ToolResult.failure("action_state_unavailable", "动作状态更新失败，请核对执行结果")
+        emit("action.completed", action_id=action_id, tool=action.tool, status=status)
+        return result
+
+
+def _user_id(ctx: ToolContext) -> str:
+    value = getattr(ctx.user, "id", None)
+    return "" if value is None else str(value)
+
+
+def _owns_action(action: PendingAction, ctx: ToolContext) -> bool:
+    return bool(action.user_id and action.user_id == _user_id(ctx) and action.surface == ctx.surface)
 
 
 def _is_masked(meta: FieldMeta) -> bool:

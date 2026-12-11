@@ -2,6 +2,15 @@
 
 中文 · [English](CHANGELOG.en.md)
 
+## 0.2.0
+
+- 工具列表、详情和执行使用同一套权限判断。待确认动作按用户 ID 和入口限制查询、确认及取消。
+- 写操作确认使用原子状态更新。状态接口会报告 `executing`、`succeeded`、`failed` 或 `unknown`。工具可用 `ctx.action_id` 作为下游幂等键。
+- `mask=0` 会遮盖完整字段。工具结果只通过脱敏后的内容进入模型上下文。
+- `@tool` 遇到同名注册时抛出 `ToolNameConflict`。可为不同工具设置唯一的 `name=`。
+
+升级时，请为待确认写操作配置能提供稳定用户 ID 的 `user_resolver`。自定义 `ActionStore` 需实现 `transition(action_id, *, expected_status, status)`，在同一个原子操作中检查当前状态、过期时间并更新状态。
+
 ## 0.1.0
 
 首个可用版本，从 git 安装。

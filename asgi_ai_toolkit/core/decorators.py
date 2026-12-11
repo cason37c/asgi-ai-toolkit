@@ -57,6 +57,7 @@ def tool(
     """把一个异步函数注册成工具。
 
     函数签名：``async def fn(ctx: ToolContext, args: dict) -> ToolResult``
+    注册名默认是函数名。重名时用 ``name`` 指定唯一名称。
     """
 
     def decorator(func: Handler) -> Handler:
@@ -77,7 +78,7 @@ def tool(
             check=check,
             data_meta=_data_meta(mask),
         )
-        register(spec, replace=True)
+        register(spec)
         func.__ai_spec__ = spec  # type: ignore[attr-defined]
         return func
 

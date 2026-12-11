@@ -1,6 +1,8 @@
 """两个扩展点：外部策略（PolicyProvider）与审计（AuditSink）。"""
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import pytest
 
 from asgi_ai_toolkit.core import (
@@ -88,7 +90,7 @@ async def test_audit_records_every_outcome():
 
     pending_spec = _spec(_return_customer, action=True, confirm=True)
     registry.register(pending_spec)
-    await executor.execute(pending_spec, {}, ToolContext())
+    await executor.execute(pending_spec, {}, ToolContext(user=SimpleNamespace(id=1)))
 
     statuses = [entry.status for entry in sink.entries]
     assert statuses == ["executed", "denied", "pending"]

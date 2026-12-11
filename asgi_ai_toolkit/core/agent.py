@@ -115,7 +115,9 @@ class ChatAgent:
                             result_payload["pending_action_id"] = result.pending_action_id
                             result_payload["status"] = "pending_confirm"
                         # 模型只拿脱敏后的 payload，界面拿完整值 + ui 卡片
-                        model_view = result.model_payload or result_payload
+                        model_view = result.model_payload
+                        if model_view is None:
+                            model_view = {"ok": False, "error": "tool_result_unavailable"}
                         yield {"event": "tool_result", "data": {"tool": name, **result_payload, "model": model_view}}
 
                     convo.append(

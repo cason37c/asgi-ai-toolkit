@@ -18,7 +18,7 @@ class OrderQuery(BaseModel):
     order_id: int = Field(title="订单号")
 
 
-@tool(title="查订单", description="按订单号查询订单状态。", params=OrderQuery)
+@tool(name="fastapi_quickstart_order_get", title="查订单", description="按订单号查询订单状态。", params=OrderQuery)
 async def order_get(ctx, args):
     return ToolResult.success(data={"id": args["order_id"], "status": "已发货"})
 

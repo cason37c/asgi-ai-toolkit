@@ -22,6 +22,7 @@ app = FastAPI(title="asgi-ai-toolkit demo")
 
 # ---------------------------------------------------------------- 工具
 @tool(
+    name="fastapi_demo_order_get",
     title="查订单",
     description="按订单号查询订单状态与金额。",
     params=JsonSchemaAdapter(
@@ -42,6 +43,7 @@ async def order_get(ctx, args):
 
 
 @tool(
+    name="fastapi_demo_order_refund",
     title="退款",
     description="给订单退款。属于写操作，需要用户确认。",
     kind="action",

@@ -88,7 +88,9 @@ class JsonSchemaAdapter:
 
 
 def mask_value(value: str, keep: int = 4) -> str:
+    if keep < 0:
+        raise ValueError("keep 必须是非负整数")
     text = str(value)
-    if len(text) <= keep:
+    if keep == 0 or len(text) <= keep:
         return "*" * len(text)
     return "*" * (len(text) - keep) + text[-keep:]

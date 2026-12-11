@@ -109,10 +109,11 @@ def build_router(ai: LitestarToolkit) -> Router:
 
     @get("/actions/{action_id:str}")
     async def action_status(request: Request, action_id: FromPath[str]) -> Response:
-        action = await ai.executor.action_store.get(action_id)
+        user = await ai.resolve_user(request)
+        action = await ai.executor.action_status(action_id, _context(_surface(request), user, request))
         if action is None:
             return Response({"error": "not_found"}, status_code=404)
-        return Response(action.as_dict())
+        return Response(action)
 
     @post("/actions/{action_id:str}/confirm", status_code=200)
     async def action_confirm(request: Request, action_id: FromPath[str]) -> dict:

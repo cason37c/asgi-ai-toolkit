@@ -35,15 +35,13 @@ def get(name: str) -> ToolSpec | None:
     return _REGISTRY.get(name)
 
 
+def can_use_tool(spec: ToolSpec, ctx: ToolContext) -> bool:
+    return ctx.surface in spec.surface and (spec.check is None or bool(spec.check(ctx)))
+
+
 def visible_tools(ctx: ToolContext) -> list[ToolSpec]:
     """面过滤 + 权限过滤。"""
-    result = []
-    for spec in _REGISTRY.values():
-        if ctx.surface not in spec.surface:
-            continue
-        if spec.check is not None and not spec.check(ctx):
-            continue
-        result.append(spec)
+    result = [spec for spec in _REGISTRY.values() if can_use_tool(spec, ctx)]
     return sorted(result, key=lambda spec: (spec.kind.value, spec.name))
 
 
@@ -66,6 +64,6 @@ def find_tools(ctx: ToolContext, keyword: str, limit: int = 8) -> list[ToolSpec]
 
 def describe_tool(ctx: ToolContext, name: str) -> dict | None:
     spec = _REGISTRY.get(name)
-    if spec is None or ctx.surface not in spec.surface:
+    if spec is None or not can_use_tool(spec, ctx):
         return None
     return spec.describe()
