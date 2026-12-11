@@ -1,5 +1,7 @@
 # ai-toolkit
 
+中文 · [English](README.en.md)
+
 给任意 Python 服务加一个 AI 助手：**声明工具的输入输出，就得到对话、确认、合规和全链路日志**。
 
 支持 FastAPI 与 Litestar（Django 版见 [django-ai-toolkit](https://github.com/cason37c/django-ai-toolkit)）。
@@ -98,9 +100,8 @@ uvicorn examples.litestar_quickstart:app --reload
 库不存策略、不存审计——只在这两个时机通知你。
 
 ```python
-from ai_toolkit.core import (
-    AIToolkit, DictPolicyProvider, CallbackAuditSink, FieldMeta,
-)
+from ai_toolkit.adapters.fastapi import AIToolkit
+from ai_toolkit.core import CallbackAuditSink, FieldMeta
 
 # ① 脱敏规则从哪来：数据库、配置中心、代码都行
 class MyPolicy:
