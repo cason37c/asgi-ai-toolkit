@@ -6,32 +6,32 @@
 
 - Tool listing, details, and execution share one permission check. Reading, confirming, and rejecting pending actions requires a matching user ID and surface.
 - Write confirmation uses atomic state transitions. Action status can report `executing`, `succeeded`, `failed`, or `unknown`. Handlers can use `ctx.action_id` as a downstream idempotency key.
-- `mask=0` masks the entire field. Only the projected tool result enters the model context.
+- `mask=0` masks the entire field. The model receives a separate tool result with field rules applied to structured `data`.
 - `@tool` raises `ToolNameConflict` on duplicate registration. Set a unique `name=` for each tool.
 
 To upgrade, configure a `user_resolver` that supplies a stable user ID for writes that require confirmation. Custom `ActionStore` implementations need `transition(action_id, *, expected_status, status)` to check the current status and expiration and apply the update atomically.
 
 ## 0.1.0
 
-First usable release, installed from git.
+Initial release.
 
 **Integration**
 
-- 15-line examples for FastAPI and Litestar
+- Quickstart examples for FastAPI and Litestar
 - Tool parameters via Pydantic / msgspec / raw JSON Schema
-- One-command gateway demo (legacy system + assistant + panel)
+- Gateway demo with a mock business backend, assistant, and panel
 
 **Core**
 
 - `@tool` declaration plus an executor (validate → authorize → confirm → run → comply)
-- Writes are suspended until confirmed; expires after 10 minutes; only the requester can confirm
+- Pending writes expire after 10 minutes by default. Confirmation checks the requester when the action records a user ID
 - Permission filtering: tools you may not use never reach the model's tool list
 
 **Safety**
 
 - Field masking/blocking, including nested structures and dot paths
 - Separate channels for the model (`model_payload`) and the UI (`ui`)
-- Upstream URLs redacted; logs record argument names only
+- Redaction for upstream URLs and argument names in tool call events
 
 **Observability**
 

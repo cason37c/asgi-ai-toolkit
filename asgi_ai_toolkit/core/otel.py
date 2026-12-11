@@ -1,7 +1,7 @@
 """OpenTelemetry 可选导出。
 
-没装 ``opentelemetry-api`` 时完全不影响使用；装了并调 ``configure_otel()`` 后，
-每个 span 会同步生成一条 OTel span（父子关系按我们的 span 树连）。
+安装 ``opentelemetry-api`` 后调用 ``configure()`` 可启用桥接。
+生成的 OTel span 保留父子关系，导出由 tracer provider 的处理器负责。
 """
 from __future__ import annotations
 

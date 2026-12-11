@@ -1,10 +1,10 @@
 """最小示例：FastAPI + 两个工具 + 全链路日志。
 
-运行：
-    pip install -e ".[fastapi]"
-    uvicorn examples.fastapi_app:app --reload
+在仓库根目录运行：
+    python -m pip install -e ".[fastapi]" uvicorn
+    python -m uvicorn examples.fastapi_app:app --reload
 
-不配模型也能跑（内置 EchoLLM），方便看链路。
+设置 LLM_API_KEY 后可使用模型调用工具。没有密钥时使用内置回显模型。
 """
 from __future__ import annotations
 

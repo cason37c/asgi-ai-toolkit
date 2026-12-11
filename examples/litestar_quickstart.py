@@ -1,7 +1,9 @@
-"""Litestar 15 行接入：msgspec 参数，同一套核心。
+"""Litestar 快速入门，使用 msgspec 参数与回显模型。
 
-    pip install -e ".[litestar]"
-    uvicorn examples.litestar_quickstart:app --reload
+在仓库根目录运行：
+
+    python -m pip install -e ".[litestar]" uvicorn
+    python -m uvicorn examples.litestar_quickstart:app --reload
 """
 import msgspec
 from litestar import Litestar

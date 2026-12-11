@@ -4,8 +4,7 @@
 
 [![CI](https://github.com/cason37c/asgi-ai-toolkit/actions/workflows/ci.yml/badge.svg)](https://github.com/cason37c/asgi-ai-toolkit/actions/workflows/ci.yml)
 
-Give any Python service an AI assistant: **declare a tool's input and output, and you get chat,
-confirmation, data compliance and full-chain logging.**
+Add an AI assistant to a Python service. Register business functions with `@tool` to call them in chat, require confirmation for writes, mask fields, and trace requests.
 
 Works with FastAPI and Litestar. (The Django version lives in
 [django-ai-toolkit](https://github.com/cason37c/django-ai-toolkit).)
@@ -14,28 +13,40 @@ Works with FastAPI and Litestar. (The Django version lives in
 
 ## Install
 
-No PyPI — install from git, pinned by tag:
+Requires Python 3.10 or later. These commands install `v0.2.0`.
 
 ```bash
 # FastAPI project
-pip install "asgi-ai-toolkit[fastapi] @ git+https://github.com/cason37c/asgi-ai-toolkit.git@v0.2.0"
+python -m pip install "asgi-ai-toolkit[fastapi] @ git+https://github.com/cason37c/asgi-ai-toolkit.git@v0.2.0"
 
 # Litestar project
-pip install "asgi-ai-toolkit[litestar] @ git+https://github.com/cason37c/asgi-ai-toolkit.git@v0.2.0"
+python -m pip install "asgi-ai-toolkit[litestar] @ git+https://github.com/cason37c/asgi-ai-toolkit.git@v0.2.0"
 ```
 
-Local development:
+Clone the repository and enter its root before running the bundled examples or tests.
 
 ```bash
 git clone https://github.com/cason37c/asgi-ai-toolkit.git
 cd asgi-ai-toolkit
-pip install -e ".[dev]"
-pytest -q
 ```
 
-> Replace `@v0.2.0` to pin another version. Omit the tag to follow `main`.
+## Integrating with an application
 
-## 30-second setup
+Set `LLM_BASE_URL`, `LLM_API_KEY`, and `LLM_MODEL` for an OpenAI-compatible service that supports tool calling. Use the API base URL, such as `https://api.openai.com/v1`. The client appends `/chat/completions`.
+
+Create `llm` with the configuration below, then choose your framework.
+
+```python
+import os
+
+from asgi_ai_toolkit.core.llm import LLMClient
+
+llm = LLMClient(
+    base_url=os.environ["LLM_BASE_URL"],
+    api_key=os.environ["LLM_API_KEY"],
+    model=os.environ["LLM_MODEL"],
+)
+```
 
 ```python
 from fastapi import FastAPI
@@ -55,10 +66,10 @@ app = FastAPI()
 async def order_get(ctx, args):
     return ToolResult.success(data={"id": args["order_id"], "status": "shipped"})
 
-AIToolkit(path="/api/ai", llm=your_llm, user_resolver=get_user).install(app)
+AIToolkit(path="/api/ai", llm=llm).install(app)
 ```
 
-The Litestar version (`examples/litestar_quickstart.py`):
+Litestar uses the same `llm` configuration.
 
 ```python
 import msgspec
@@ -73,16 +84,11 @@ class OrderQuery(msgspec.Struct):
 async def order_get(ctx, args):
     return ToolResult.success(data={"id": args["order_id"], "status": "shipped"})
 
-ai = LitestarToolkit(path="/api/ai", llm=your_llm)
+ai = LitestarToolkit(path="/api/ai", llm=llm)
 app = Litestar(route_handlers=[ai.router], middleware=ai.middleware)
 ```
 
-Runnable examples:
-
-```bash
-uvicorn examples.fastapi_quickstart:app --reload
-uvicorn examples.litestar_quickstart:app --reload
-```
+Both snippets demonstrate read-only tools. Connect `user_resolver` to your application's authentication when you need an identity. Writes that require confirmation need a stable user ID.
 
 These endpoints are mounted:
 
@@ -91,7 +97,7 @@ These endpoints are mounted:
 | POST | `/api/ai/chat` | SSE streaming chat |
 | GET | `/api/ai/capabilities` | tools visible to the current user |
 | GET | `/api/ai/tools/{name}` | one tool definition |
-| GET | `/api/ai/actions/{id}` | pending action status |
+| GET | `/api/ai/actions/{id}` | status of a requester's action on the same surface |
 | POST | `/api/ai/actions/{id}/confirm` | confirm and execute |
 | POST | `/api/ai/actions/{id}/reject` | cancel |
 | GET | `/api/ai/traces/{trace_id}` | **the whole chain** |
@@ -101,7 +107,7 @@ These endpoints are mounted:
 
 ## Extension points: policy and audit are yours
 
-The library stores neither policies nor audit records — it just calls you at two moments.
+Use `policy_provider` to supply field-masking rules and `audit_sink` to receive audit records for tool results.
 
 ```python
 from asgi_ai_toolkit.adapters.fastapi import AIToolkit
@@ -112,16 +118,15 @@ class MyPolicy:
     def meta_for(self, spec):
         return {"phone": FieldMeta(mask=4)}       # may also be `async def`
 
-# 2) Every tool call notifies you when it finishes
-async def save_audit(entry):
-    # entry.tool / entry.status / entry.latency_ms / entry.trace_id / entry.masked_fields
-    await db.execute("INSERT INTO ai_audit ...", entry.as_dict())
+# 2) Print the audit record or replace this callback with your own storage.
+def write_audit(entry):
+    print(entry.as_dict())
 
 ai = AIToolkit(
     path="/api/ai",
-    llm=your_llm,
+    llm=llm,
     policy_provider=MyPolicy(),
-    audit_sink=CallbackAuditSink(save_audit),
+    audit_sink=CallbackAuditSink(write_audit),
 )
 ```
 
@@ -135,19 +140,16 @@ exception and logs an `audit.error` event.
 
 ## Full-chain logging (structlog)
 
-One request produces one span tree; every log line carries the same `trace_id`:
+A chat request records spans rooted at `chat.turn`. This example shows part of a trace for a tool call using the built-in `LLMClient`. HTTP requests, HTTP responses, and tool results are structured log events linked by `trace_id`.
 
 ```
-http.request
-└─ chat.turn
-   ├─ llm.call / llm.request
-   ├─ tool.execute
-   │  ├─ tool.validate
-   │  ├─ tool.check
-   │  ├─ tool.run
-   │  └─ policy.apply
-   └─ tool.result
-http.response
+chat.turn
+├─ llm.call
+├─ llm.request
+└─ tool.execute
+   ├─ tool.check
+   ├─ tool.validate
+   └─ tool.run
 ```
 
 Logging is powered by **structlog**: one JSON object per line, with `trace_id` /
@@ -158,19 +160,18 @@ Logging is powered by **structlog**: one JSON object per line, with `trace_id` /
  "ts":"2026-12-11T06:27:14.646Z","tool":"book_search","ok":true,"latency_ms":83}
 ```
 
-### Four rules
+Tool call events log argument names in `args_keys`. For additional log events, dictionary fields such as `args`, `payload`, and `data` retain only their keys by default. `configure(log_args=True)` preserves those dictionaries. The log processor masks sensitive keys at the top level.
 
-1. **Argument names are logged, values are not** (`args_keys`); enable with `configure(log_args=True)`
-2. Sensitive keys (password / token / phone …) are masked in the processor chain
-3. `GET /traces/{trace_id}` returns the tree
-4. Swap the sink to feed your observability stack: `configure(sink=my_writer)`
+Use the response's `X-Trace-Id` with `GET /api/ai/traces/{trace_id}` to inspect a trace still held in the current process. The host application can restrict access to this diagnostic endpoint.
 
 ```python
 from asgi_ai_toolkit.core import configure
-configure(sink=my_writer, level="info", log_args=False)
-```
 
-> Want OpenTelemetry? The span tree is a separate layer — see below.
+def write_log(record):
+    print(record)
+
+configure(sink=write_log, level="info", log_args=False)
+```
 
 ---
 
@@ -180,8 +181,10 @@ configure(sink=my_writer, level="info", log_args=False)
 |---|---|---|
 | **FastAPI** | Pydantic `BaseModel` | `PydanticAdapter` |
 | **Litestar** (native) | `msgspec.Struct` | `MsgspecAdapter` |
-| **Litestar** (Pydantic plugin) | Pydantic `BaseModel` | `PydanticAdapter` |
-| any | raw JSON Schema | `JsonSchemaAdapter` |
+| **Litestar** | Pydantic `BaseModel` | `PydanticAdapter` |
+| any | JSON Schema dictionary | `JsonSchemaAdapter` |
+
+`JsonSchemaAdapter` supports top-level required fields, basic types, enums, numeric bounds, and defaults. A field's `ai` metadata can provide the masking rule for tool result fields with the same name.
 
 ```python
 from pydantic import BaseModel, Field
@@ -204,24 +207,23 @@ class Customer(msgspec.Struct):
 
 ## Calling a legacy system
 
-No declarative layer: write a normal function and let `upstream()` remove the
-repeated timeout / status / logging code:
+Use `upstream()` for traced HTTP requests. This example assumes you have defined `OrderQuery` and set `ERP_BASE_URL`.
 
 ```python
-from asgi_ai_toolkit.core import upstream
+import os
 
-@tool(title="Get order", params=OrderQuery)
-async def order_get(ctx, args):
-    async with upstream("erp", "GET", f"{ERP}/api/orders/{args['order_id']}") as resp:
+from asgi_ai_toolkit.core import ToolResult, tool, upstream
+
+erp_base_url = os.environ["ERP_BASE_URL"].rstrip("/")
+
+@tool(title="Get order from ERP", params=OrderQuery)
+async def erp_order_get(ctx, args):
+    async with upstream("erp", "GET", f"{erp_base_url}/api/orders/{args['order_id']}") as resp:
         data = resp.json()
     return ToolResult.success(data=data["data"])
 ```
 
-It does four things: records a span, logs status and latency, raises
-`UpstreamError` on non-2xx, and applies a timeout.
-
-> Only when you have 10+ endpoints with identical shape is a `HttpTool` / YAML layer
-> worth adding. Not provided today.
+`upstream()` raises `UpstreamError` on network failures or HTTP status codes of 400 or higher. The default HTTP client applies `timeout`. When you pass `client=`, that client's timeout settings apply.
 
 ## Write confirmation
 
@@ -230,15 +232,13 @@ It does four things: records a span, logs status and latency, raises
 async def refund(ctx, args): ...
 ```
 
-The model's call is not executed; it returns a `pending_action_id`. The frontend
-confirms via `POST /actions/{id}/confirm` and only then does it run. Actions expire
-after 10 minutes by default.
+A tool call returns a `pending_action_id` and waits for the requester to confirm through `POST /api/ai/actions/{id}/confirm`. In the default memory store, pending actions expire after 10 minutes.
 
 `check=` and `surface` govern the tool list, tool details, and execution. `@tool`
 defaults to the function name and rejects duplicates. Set a unique `name=` when needed.
 
 For writes that require confirmation, `user_resolver` must supply a stable `user.id`.
-The requester uses the same `surface` to read, confirm, or reject the action.
+For a non-default `surface`, send the same value in `X-AI-Surface` when reading, confirming, or rejecting the action.
 Status can be `pending`, `executing`, `succeeded`, `failed`, `unknown`, `rejected`, or
 `expired`. Check the downstream system if the status is `unknown`. The handler can
 pass `ctx.action_id` as an idempotency key to a downstream API that supports one.
@@ -248,29 +248,28 @@ pass `ctx.action_id` as an idempotency key to a downstream API that supports one
 ## Compliance: two channels
 
 - `data` → goes into the model context, masked/blocked per field policy
-- `ui` → rendered as a card only, **never sent to the model**
+- `ui` → sent in the chat SSE `tool_result` event so the frontend can render a card
 
 ```python
-@tool(title="Get customer", mask={"phone": 4}, params=CustomerQuery)
+from asgi_ai_toolkit.core import ToolResult, tool
+
+@tool(title="Get customer", mask={"phone": 4})
 async def customer_get(ctx, args):
+    phone = "13800001234"
     return ToolResult.success(
-        data={"phone": "13800001234"},      # model sees *******1234
-        ui={"type": "entity.detail", ...},  # UI sees the full value
+        data={"phone": phone},
+        ui={"type": "entity.detail", "props": {"fields": [{"label": "Phone", "value": phone}]}},
     )
 ```
 
-> The tool message the model receives uses the masked payload; the UI gets the full
-> value. The two channels split inside the agent.
+The model sees `*******1234`. The chat SSE event contains the original `data` and `ui` for the frontend.
 
 ### Nested fields and upstream URLs
-
-```python
-@tool(title="Get customer", mask={"phone": 4, "id_card": {"block": True}}, params=CustomerQuery)
-```
 
 - Fields with a matching **name at any depth** are masked: `{"customer": {"phone": ...}}`
   and `[{"phone": ...}]` are both covered
 - `mask=0` masks the entire value. A positive integer sets the maximum number of visible trailing characters.
+- `mask={"id_card": {"block": True}}` replaces the matching value with `[已屏蔽]`.
 - Dot paths give precision: `mask={"customer.phone": 4}` leaves a top-level `phone` alone
 - Upstream log URLs drop userinfo and mask every query value:
 
@@ -278,12 +277,8 @@ async def customer_get(ctx, args):
 {"event":"upstream.request","url":"https://legacy/api/orders?phone=***&token=***"}
 ```
 
-> The original `payload` is never mutated — masking happens on a copy for the model channel.
-
-**Known limits**:
-
-- `message` is user-facing text and is not auto-masked — do not build it from secrets
-- If `data` is not a dict/list (e.g. a plain string), it is not masked
+- `message` is sent to both the frontend and the model. Put sensitive values in `data` with field rules.
+- Field masking applies to dictionaries and lists in `data`. Plain strings are sent to the model as-is.
 
 ---
 
@@ -293,57 +288,54 @@ async def customer_get(ctx, args):
 from litestar import Litestar
 from asgi_ai_toolkit.adapters.litestar import LitestarToolkit
 
-ai = LitestarToolkit(path="/api/ai", llm=your_llm)
+ai = LitestarToolkit(path="/api/ai", llm=llm)
 app = Litestar(route_handlers=[ai.router], middleware=ai.middleware)
 ```
 
-Same core, same tracing middleware. Tool parameters can be either:
+Tool parameters can use `msgspec.Struct` or a Pydantic `BaseModel`. To use Pydantic, install `pydantic` and pass the model to `@tool(params=...)`.
 
 ```python
-# 1) msgspec (Litestar native)
-import msgspec
-
-class OrderQuery(msgspec.Struct):
-    order_id: int
-
-# 2) Pydantic (enable the plugin, then routes may use Pydantic too)
-from litestar.plugins.pydantic import PydanticPlugin
 from pydantic import BaseModel, Field
 
 class OrderQuery(BaseModel):
     order_id: int = Field(title="Order ID")
-
-app = Litestar(
-    route_handlers=[ai.router],
-    middleware=ai.middleware,
-    plugins=[PydanticPlugin()],
-)
 ```
 
-> The adapter's `/chat` body is always `msgspec.Struct` + `JSONBody`. That is separate
-> from **tool parameters**, which go through `SchemaAdapter` chosen by `@tool(params=...)`.
+The Litestar adapter uses `msgspec.Struct` for the `/api/ai/chat` request body. `@tool(params=...)` selects the adapter for tool parameters.
 
 ---
 
 ## Running the examples
 
+From the repository root, choose one of the following command pairs. Both quickstarts use a built-in echo model to demonstrate SSE.
+
 ```bash
-pip install -e ".[fastapi]"
-uvicorn examples.fastapi_app:app --reload
-curl -N -X POST localhost:8000/api/ai/chat \
+python -m pip install -e ".[fastapi]" uvicorn
+python -m uvicorn examples.fastapi_quickstart:app --reload
+```
+
+```bash
+python -m pip install -e ".[litestar]" uvicorn
+python -m uvicorn examples.litestar_quickstart:app --reload
+```
+
+Send a request from a second terminal.
+
+```bash
+curl -N -X POST http://127.0.0.1:8000/api/ai/chat \
   -H 'Content-Type: application/json' \
   -d '{"message":"order 123"}'
 ```
 
-Without `LLM_API_KEY` the built-in EchoLLM replies, so you can still verify the chain.
+To try tool calls with a model, set `LLM_API_KEY`, then run `python -m uvicorn examples.fastapi_app:app --reload`. The example defaults to DeepSeek. Set `LLM_BASE_URL` and `LLM_MODEL` to use another compatible service.
 
 ---
 
 ## Tests
 
 ```bash
-pip install -e ".[dev]"
-pytest -q
+python -m pip install -e ".[dev]"
+python -m pytest -q
 ```
 
 Covers: chain integrity, argument validation, permissions, confirmation flow,
@@ -363,38 +355,39 @@ install check (core imports without a web framework) and a wheel content check.
 
 ## License
 
-MIT
+[MIT](LICENSE)
 
 ## OpenTelemetry (optional)
 
 ```bash
-pip install -e ".[otel]"
+python -m pip install opentelemetry-sdk
 ```
 
 ```python
+from opentelemetry.sdk.resources import Resource
 from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import ConsoleSpanExporter, SimpleSpanProcessor
 from asgi_ai_toolkit.core import otel
 
-provider = TracerProvider()
-otel.configure(service_name="my-service", tracer_provider=provider)
+provider = TracerProvider(resource=Resource.create({"service.name": "my-service"}))
+provider.add_span_processor(SimpleSpanProcessor(ConsoleSpanExporter()))
+otel.configure(tracer_provider=provider)
 ```
 
-The span tree is mirrored into OTel spans with the same parent/child relations
-(`tool.execute → tool.run → upstream.call`). Without `opentelemetry-api`
-installed, nothing changes.
+Run this configuration when the application starts. The configured exporter receives OpenTelemetry spans with the toolkit's parent-child relationships.
 
 ---
 
 ## Gateway example
 
-Runs "legacy system + AI gateway + panel" in one process:
+The gateway demo runs a mock business backend, an AI gateway, and a panel in one process. Start it from the repository root.
 
 ```bash
-pip install -e ".[fastapi]"
-uvicorn examples.gateway.app:app --port 8080
+python -m pip install -e ".[fastapi]" uvicorn
+python -m uvicorn examples.gateway.app:app --port 8080
 ```
 
-Open http://127.0.0.1:8080 :
+Open <http://127.0.0.1:8080>. Set `LLM_API_KEY` to try the tool calls below. The example defaults to DeepSeek. Set `LLM_BASE_URL` and `LLM_MODEL` to use another compatible service. With no API key, the panel uses the echo model.
 
 | Try | You will see |
 |---|---|
@@ -402,8 +395,4 @@ Open http://127.0.0.1:8080 :
 | "phone number of customer 1" | model side `*******1234`, card shows the full number |
 | "refund 100 for order 1001" | a confirmation card; nothing runs until you click |
 
-Switch roles in the top right: a regular employee cannot see the refund tool (it is
-absent from the tool list).
-
-The legacy system in `examples/gateway/mock_legacy.py` knows nothing about AI — it is
-simply called a few more times.
+Switch demo roles in the top right. The refund tool is available to supervisors for confirmation and hidden from the regular employee's tool list. The panel simulates roles through request headers. Use `user_resolver` to get a verified identity when integrating with a business application.

@@ -1,7 +1,11 @@
 """网关示例：老系统 + AI 助手 + 面板，一个进程跑起来。
 
-    pip install -e ".[fastapi]"
-    uvicorn examples.gateway.app:app --port 8080
+在仓库根目录运行：
+
+    python -m pip install -e ".[fastapi]" uvicorn
+    python -m uvicorn examples.gateway.app:app --port 8080
+
+设置 LLM_API_KEY 后可使用模型调用工具。没有密钥时面板使用回显模型。
 """
 from __future__ import annotations
 

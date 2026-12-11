@@ -1,8 +1,13 @@
-"""FastAPI 15 行接入：写一个函数，就多一个 AI 助手。
+"""FastAPI 快速入门，使用回显模型验证 SSE。
 
-    pip install -e ".[fastapi]"
-    uvicorn examples.fastapi_quickstart:app --reload
-    curl -N -X POST localhost:8000/api/ai/chat \
+在仓库根目录运行：
+
+    python -m pip install -e ".[fastapi]" uvicorn
+    python -m uvicorn examples.fastapi_quickstart:app --reload
+
+在另一个终端请求：
+
+    curl -N -X POST http://127.0.0.1:8000/api/ai/chat \
       -H 'Content-Type: application/json' -d '{"message":"你好"}'
 """
 from fastapi import FastAPI
