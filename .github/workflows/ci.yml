@@ -20,7 +20,7 @@ jobs:
       - run: python -m pip install --upgrade pip
       - run: pip install -e ".[dev]"
       - run: ruff check .
-      - run: pytest -q
+      - run: python -m pytest -q
 
   base-install:
     name: base install (no web framework)
