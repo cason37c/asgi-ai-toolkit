@@ -1,0 +1,6 @@
+include LICENSE
+include README.md
+include README.en.md
+include CHANGELOG.md
+include CHANGELOG.en.md
+include pyproject.toml

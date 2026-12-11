@@ -2,6 +2,8 @@
 
 [中文](README.md) · English
 
+[![CI](https://github.com/cason37c/ai-toolkit/actions/workflows/ci.yml/badge.svg)](https://github.com/cason37c/ai-toolkit/actions/workflows/ci.yml)
+
 Give any Python service an AI assistant: **declare a tool's input and output, and you get chat,
 confirmation, data compliance and full-chain logging.**
 

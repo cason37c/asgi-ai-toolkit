@@ -46,7 +46,7 @@ jobs:
           PY
 
   package:
-    name: build wheel
+    name: package
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -54,22 +54,39 @@ jobs:
         with:
           python-version: "3.12"
       - run: python -m pip install --upgrade pip
-      - run: pip install build
-      - run: python -m build
-      - run: pip install dist/*.whl
-      - name: wheel contains the package, not the tests
+      - run: pip install build twine
+
+      - name: build sdist + wheel
+        run: python -m build
+
+      - name: validate metadata (twine check)
+        run: twine check dist/*
+
+      - name: install the wheel
+        run: pip install dist/*.whl
+
+      - name: wheel contents
         run: |
           python - <<'PY'
           import glob
+          import tarfile
           import zipfile
 
           wheel = glob.glob("dist/*.whl")[0]
           names = zipfile.ZipFile(wheel).namelist()
-          assert any(name.startswith("ai_toolkit/core/") for name in names)
-          assert any(name.startswith("ai_toolkit/adapters/fastapi/") for name in names)
-          assert any(name.startswith("ai_toolkit/adapters/litestar/") for name in names)
-          assert not any(name.startswith("tests/") for name in names)
-          assert not any(name.startswith("examples/") for name in names)
+          assert any(n.startswith("ai_toolkit/core/") for n in names)
+          assert any(n.startswith("ai_toolkit/adapters/fastapi/") for n in names)
+          assert any(n.startswith("ai_toolkit/adapters/litestar/") for n in names)
+          assert not any(n.startswith("tests/") for n in names), "tests 不应进 wheel"
+          assert not any(n.startswith("examples/") for n in names), "examples 不应进 wheel"
           print(f"{wheel}: {len(names)} files")
+
+          sdist = glob.glob("dist/*.tar.gz")[0]
+          members = tarfile.open(sdist).getnames()
+          assert any(m.endswith("README.md") for m in members)
+          assert any(m.endswith("LICENSE") for m in members)
+          assert any(m.endswith("CHANGELOG.md") for m in members)
+          print(f"{sdist}: {len(members)} files")
           PY
+
       - run: python -c "import ai_toolkit; from ai_toolkit.core import tool, ToolSpec, Executor; print('installed', ai_toolkit.__version__)"

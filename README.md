@@ -2,6 +2,8 @@
 
 中文 · [English](README.en.md)
 
+[![CI](https://github.com/cason37c/ai-toolkit/actions/workflows/ci.yml/badge.svg)](https://github.com/cason37c/ai-toolkit/actions/workflows/ci.yml)
+
 给任意 Python 服务加一个 AI 助手：**声明工具的输入输出，就得到对话、确认、合规和全链路日志**。
 
 支持 FastAPI 与 Litestar（Django 版见 [django-ai-toolkit](https://github.com/cason37c/django-ai-toolkit)）。

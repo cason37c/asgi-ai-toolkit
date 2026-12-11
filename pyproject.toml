@@ -5,11 +5,28 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "ai-toolkit"
 version = "0.1.0"
-description = "把任意 Python 服务的接口变成 AI 助手：工具声明、写操作确认、字段脱敏、全链路日志"
+description = "Give any Python service an AI assistant: tool declarations, write confirmation, field masking, full-chain logging"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
+authors = [{ name = "cason37c" }]
+keywords = ["ai", "llm", "fastapi", "litestar", "tool-calling", "agents"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Framework :: FastAPI",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+]
 dependencies = ["structlog>=24", "httpx>=0.27"]
+
+[project.urls]
+Homepage = "https://github.com/cason37c/ai-toolkit"
+Source = "https://github.com/cason37c/ai-toolkit"
+Changelog = "https://github.com/cason37c/ai-toolkit/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 fastapi = ["fastapi>=0.110", "httpx>=0.27", "pydantic>=2"]
@@ -18,6 +35,9 @@ pydantic = ["pydantic>=2"]
 msgspec = ["msgspec>=0.18"]
 otel = ["opentelemetry-api>=1.20"]
 dev = ["pytest>=8", "pytest-asyncio>=0.23", "httpx>=0.27", "pydantic>=2", "msgspec>=0.18", "fastapi>=0.110", "litestar>=2.10", "opentelemetry-sdk>=1.20", "ruff>=0.5", "build>=1.2"]
+
+[tool.setuptools]
+license-files = ["LICENSE"]
 
 [tool.setuptools.packages.find]
 include = ["ai_toolkit*"]

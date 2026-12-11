@@ -3,8 +3,12 @@
 __pycache__/
 *.py[cod]
 .pytest_cache/
+.ruff_cache/
 dist/
 build/
+build-env-*/
+build-requirements-*
+pip-*
 *.egg-info/
 .chrome-profile/
 .pip-cache/
