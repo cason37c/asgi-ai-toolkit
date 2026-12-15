@@ -8,6 +8,14 @@
 
 支持 FastAPI 与 Litestar（Django 版见 [django-ai-toolkit](https://github.com/cason37c/django-ai-toolkit)）。
 
+## 在线演示
+
+网络合规平台（FastAPI + Vue 3）：**<http://111.228.38.7:28397/asgi/>**
+
+- 演示源码：[demo-network](https://github.com/cason37c/demo-network)
+- 同场景 Django 版：<http://111.228.38.7:28397/>
+- 演示账号在登录页直接列出；演示环境可能随时下线
+
 ---
 
 ## 安装
@@ -388,4 +396,3 @@ python -m uvicorn examples.gateway.app:app --port 8080
 | 「给 1001 退 100 元」 | 弹出确认卡片，点确认才执行 |
 
 右上角可以切换演示角色。普通员工的工具列表里没有退款，主管可以发起退款确认。面板用请求头模拟角色，集成到业务应用时应通过 `user_resolver` 获取已验证的身份。
-

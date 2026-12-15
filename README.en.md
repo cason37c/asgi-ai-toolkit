@@ -9,6 +9,14 @@ Add an AI assistant to a Python service. Register business functions with `@tool
 Works with FastAPI and Litestar. (The Django version lives in
 [django-ai-toolkit](https://github.com/cason37c/django-ai-toolkit).)
 
+## Live demo
+
+Network compliance platform (FastAPI + Vue 3): **<http://111.228.38.7:28397/asgi/>**
+
+- Demo source: [demo-network](https://github.com/cason37c/demo-network)
+- Same scenario with Django: <http://111.228.38.7:28397/>
+- Demo accounts are listed on the login page; the live demo may be taken offline at any time.
+
 ---
 
 ## Install
