@@ -118,6 +118,11 @@ class ToolSpec:
     guard: Any = None              # 可选：写操作基线采集/确认前重算钩子
 
     def __post_init__(self) -> None:
+        if not isinstance(self.description, str):
+            raise TypeError(
+                f"工具 {self.name!r} 的 description 必须是字符串，收到 {type(self.description).__name__}。"
+                "请检查 description= 参数是否在字符串后多写了逗号。"
+            )
         self.kind = ToolKind(self.kind)
         self.risk = RiskLevel(self.risk)
         self.surface = frozenset(self.surface)

@@ -2,6 +2,10 @@
 
 中文 · [English](CHANGELOG.en.md)
 
+## 0.2.3
+
+- `ToolSpec` 构造时强制校验 `description` 必须是字符串；传错类型会立即抛出带工具名的 `TypeError`，避免到模型请求时才出现 400。
+
 ## 0.2.2
 
 - 写操作确认支持可选 Action Guard：提议时保存目标基线，确认时重算。记录发生变化时旧动作标记为 `superseded`，不执行，系统生成新的待确认动作并通过确认接口返回新的 `pending_action_id`。

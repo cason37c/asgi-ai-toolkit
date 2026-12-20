@@ -51,6 +51,16 @@ def test_tool_rejects_duplicate_name_and_keeps_original_handler():
     assert registry.get("sales_order_get").handler is another_order_get
 
 
+def test_tool_spec_rejects_non_string_description():
+    with pytest.raises(TypeError, match="description 必须是字符串"):
+        ToolSpec(
+            name="bad_description",
+            handler=lambda ctx, args: ToolResult.success(),
+            schema=JsonSchemaAdapter({"type": "object", "properties": {}}),
+            description=("描述被写成了 tuple",),
+        )
+
+
 def _register_action(handler, *, check=None):
     spec = ToolSpec(
         name="refund",
