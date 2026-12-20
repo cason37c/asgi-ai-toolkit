@@ -101,6 +101,19 @@ class Executor:
             user_id = _user_id(ctx)
             if not user_id:
                 return ToolResult.denied("需要登录后才能发起待确认动作"), meta
+            baseline = None
+            if spec.guard is not None:
+                try:
+                    baseline = await _maybe_await(
+                        spec.guard.snapshot(ctx, deepcopy(args))
+                    )
+                except Exception as exc:  # noqa: BLE001 - 基线采集失败不阻止生成待确认动作
+                    emit(
+                        "action.guard_snapshot_failed",
+                        level="warning",
+                        tool=spec.name,
+                        error=f"{type(exc).__name__}: {exc}",
+                    )
             action = await self.action_store.create(
                 PendingAction(
                     id="",
@@ -110,12 +123,19 @@ class Executor:
                     surface=ctx.surface,
                     trace_id=get_trace_id() or "",
                     title=spec.title or spec.name,
+                    baseline=baseline,
                 )
             )
             return (
                 ToolResult(
                     ok=True,
-                    data={"action_id": action.id, "status": action.effective_status},
+                    data={
+                        "action_id": action.id,
+                        "status": action.effective_status,
+                        "args": deepcopy(args),
+                        "tool": spec.name,
+                        "title": spec.title or spec.name,
+                    },
                     message="需要确认后才会执行",
                     pending_action_id=action.id,
                 ),
@@ -227,9 +247,76 @@ class Executor:
                 data={"action_id": action_id, "status": "rejected"}, message="已取消"
             )
 
+        action_ctx = replace(ctx, action_id=action_id)
         try:
             emit("action.decided", action_id=action_id, tool=action.tool, ok=True)
-            action_ctx = replace(ctx, action_id=action_id)
+            if spec.guard is not None and action.baseline is not None:
+                try:
+                    recheck = await _maybe_await(
+                        spec.guard.recheck(
+                            action_ctx, deepcopy(action.args), action.baseline
+                        )
+                    )
+                except Exception as exc:  # noqa: BLE001
+                    emit(
+                        "action.guard_failed",
+                        level="error",
+                        tool=action.tool,
+                        error=f"{type(exc).__name__}: {exc}",
+                    )
+                    await self.action_store.transition(
+                        action_id, expected_status="executing", status="failed"
+                    )
+                    return ToolResult.failure(
+                        "guard_failed", "无法校验目标记录，操作未执行"
+                    )
+                if recheck is not None and recheck.changed:
+                    if not recheck.can_rebase:
+                        await self.action_store.transition(
+                            action_id, expected_status="executing", status="failed"
+                        )
+                        return ToolResult.failure(
+                            "action_conflict",
+                            recheck.message or "目标记录已变化，无法重新生成确认",
+                        )
+                    new_action = await self.action_store.create(
+                        PendingAction(
+                            id="",
+                            tool=action.tool,
+                            args=deepcopy(recheck.args or action.args),
+                            user_id=action.user_id,
+                            surface=action.surface,
+                            trace_id=action.trace_id,
+                            title=action.title,
+                            baseline=recheck.baseline,
+                        )
+                    )
+                    await self.action_store.transition(
+                        action_id, expected_status="executing", status="superseded"
+                    )
+                    message = (
+                        recheck.message
+                        or "目标记录已发生变化，已按最新数据重新生成确认，请重新确认。"
+                    )
+                    emit(
+                        "action.rebased",
+                        action_id=action_id,
+                        new_action_id=new_action.id,
+                        tool=action.tool,
+                    )
+                    return ToolResult(
+                        ok=True,
+                        data={
+                            "action_id": new_action.id,
+                            "status": new_action.effective_status,
+                            "args": deepcopy(new_action.args),
+                            "tool": new_action.tool,
+                            "title": new_action.title,
+                            "rebased": True,
+                        },
+                        message=message,
+                        pending_action_id=new_action.id,
+                    )
             result = await self.execute(spec, deepcopy(action.args), action_ctx, confirmed=True)
         except (Exception, asyncio.CancelledError):
             await self.action_store.transition(action_id, expected_status="executing", status="unknown")

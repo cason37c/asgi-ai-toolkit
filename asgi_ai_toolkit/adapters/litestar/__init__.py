@@ -155,6 +155,8 @@ def build_router(ai: LitestarToolkit) -> Router:
 
 def _result_body(result) -> dict[str, Any]:
     body: dict[str, Any] = {"ok": result.ok, "data": result.data, "message": result.message}
+    if result.pending_action_id:
+        body["pending_action_id"] = result.pending_action_id
     if result.error:
         body["error"] = result.error.as_dict()
     return body

@@ -23,6 +23,7 @@ class PendingAction:
     created_at: float = field(default_factory=time.time)
     expires_at: float = 0.0
     result: dict[str, Any] | None = None
+    baseline: Any = None
 
     @property
     def is_expired(self) -> bool:

@@ -1,6 +1,7 @@
 """asgi_ai_toolkit.core —— 与 Web 框架无关的工具层。"""
 from .actions import MemoryActionStore, PendingAction
 from .audit import AuditEntry, AuditSink, CallbackAuditSink, MemoryAuditSink
+from .conflicts import ActionRecheck
 from .decorators import adapt_schema, tool
 from .executor import Executor, executor
 from .http import UpstreamError, upstream
@@ -32,6 +33,7 @@ from .trace import (
 
 __all__ = [
     "BLOCKED",
+    "ActionRecheck",
     "AuditEntry",
     "Executor",
     "resolve_meta",

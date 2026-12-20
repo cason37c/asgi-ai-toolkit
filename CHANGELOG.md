@@ -2,6 +2,12 @@
 
 中文 · [English](CHANGELOG.en.md)
 
+## 0.2.2
+
+- 写操作确认支持可选 Action Guard：提议时保存目标基线，确认时重算。记录发生变化时旧动作标记为 `superseded`，不执行，系统生成新的待确认动作并通过确认接口返回新的 `pending_action_id`。
+- 待确认结果的数据中包含 `args`、`tool`、`title`，供前端展示当前确认内容；确认接口会返回 `pending_action_id`，供重新确认流程使用。
+- 新增 `ActionRecheck` 以及 `ToolSpec.guard` / `@tool(guard=...)`，自定义写工具可接入重算机制。
+
 ## 0.2.1
 
 - `LLMClient` 加入有界重试：连接错误、超时、429、5xx 按指数退避重试

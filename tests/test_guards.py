@@ -8,6 +8,7 @@ import httpx
 import pytest
 
 from asgi_ai_toolkit.core import (
+    ActionRecheck,
     Executor,
     JsonSchemaAdapter,
     MemoryActionStore,
@@ -161,6 +162,66 @@ async def test_confirmation_records_failed_or_unknown_outcome(times_out, expecte
     assert "internal upstream response" not in result.error.message
     assert (await executor.action_status(action_id, owner))["status"] == expected_status
     assert (await executor.confirm(action_id, owner)).error.code == "not_pending"
+
+
+async def test_changed_target_rebases_and_requires_second_confirmation():
+    record = {"value": "initial"}
+    calls: list[dict] = []
+
+    class Guard:
+        async def snapshot(self, ctx, args):
+            return {"value": record["value"]}
+
+        async def recheck(self, ctx, args, baseline):
+            if baseline["value"] == record["value"]:
+                return ActionRecheck(changed=False)
+            return ActionRecheck(
+                changed=True,
+                baseline={"value": record["value"]},
+                args=dict(args),
+                message="目标记录已变化，已按最新数据重新生成确认，请重新确认。",
+            )
+
+    async def handler(ctx, args):
+        calls.append(args)
+        record["value"] = args["value"]
+        return ToolResult.success(data=dict(record))
+
+    spec = ToolSpec(
+        name="guarded_update",
+        handler=handler,
+        schema=JsonSchemaAdapter({
+            "type": "object",
+            "properties": {"value": {"type": "string"}},
+            "required": ["value"],
+        }),
+        title="修改记录",
+        kind="action",
+        confirm=True,
+        guard=Guard(),
+    )
+    registry.register(spec)
+    executor = Executor()
+    owner = ToolContext(user=SimpleNamespace(id=7))
+    pending = await executor.execute(spec, {"value": "A"}, owner)
+    assert pending.pending_action_id
+
+    # 用户 B 在 A 确认之前修改了目标记录
+    record["value"] = "B"
+    rebased = await executor.confirm(pending.pending_action_id, owner)
+    assert rebased.ok
+    assert rebased.pending_action_id
+    assert rebased.pending_action_id != pending.pending_action_id
+    assert rebased.data["rebased"] is True
+    assert calls == [], "旧动作不能在重算时执行"
+    assert record["value"] == "B"
+    assert (await executor.action_status(pending.pending_action_id, owner))["status"] == "superseded"
+
+    # 用户 A 看到新确认内容后再次确认，才真正执行
+    done = await executor.confirm(rebased.pending_action_id, owner)
+    assert done.ok
+    assert calls == [{"value": "A"}]
+    assert record["value"] == "A"
 
 
 @pytest.mark.parametrize("framework", ["fastapi", "litestar"])

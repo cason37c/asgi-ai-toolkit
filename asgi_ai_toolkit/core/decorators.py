@@ -53,6 +53,7 @@ def tool(
     data_target: str = "",
     check: Callable[[Any], bool] | None = None,
     mask: dict[str, Any] | None = None,
+    guard: Any = None,
 ):
     """把一个异步函数注册成工具。
 
@@ -77,6 +78,7 @@ def tool(
             data_target=data_target,
             check=check,
             data_meta=_data_meta(mask),
+            guard=guard,
         )
         register(spec)
         func.__ai_spec__ = spec  # type: ignore[attr-defined]

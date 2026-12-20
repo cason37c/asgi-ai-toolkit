@@ -115,6 +115,7 @@ class ToolSpec:
     data_target: str = ""
     check: CheckFn | None = None
     data_meta: dict[str, "FieldMeta"] = field(default_factory=dict)
+    guard: Any = None              # 可选：写操作基线采集/确认前重算钩子
 
     def __post_init__(self) -> None:
         self.kind = ToolKind(self.kind)
