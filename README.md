@@ -396,3 +396,13 @@ python -m uvicorn examples.gateway.app:app --port 8080
 | 「给 1001 退 100 元」 | 弹出确认卡片，点确认才执行 |
 
 右上角可以切换演示角色。普通员工的工具列表里没有退款，主管可以发起退款确认。面板用请求头模拟角色，集成到业务应用时应通过 `user_resolver` 获取已验证的身份。
+
+## 可选的 OpenAI SDK 客户端
+
+默认使用 HTTPX。用 \`pip install "asgi-ai-toolkit[openai]"\` 安装 SDK 2.x，在应用里设置
+
+\`\`\`python
+LLMClient(provider="openai", base_url=base_url, api_key=api_key, model=model)
+\`\`\`
+
+切回 \`"httpx"\` 即可恢复默认实现。两种客户端使用原有的模型名、密钥与 Chat Completions 地址，支持兼容服务。工具授权和确认仍由 Toolkit 处理。SDK 自带的重试已关闭，由 Toolkit 统一控制。自定义适配器可实现 Provider.stream 上下文管理器，返回流式响应字典迭代器。
