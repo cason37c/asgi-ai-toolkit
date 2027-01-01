@@ -8,7 +8,6 @@
 from __future__ import annotations
 
 import asyncio
-import json
 import random
 import time
 from dataclasses import dataclass, field
@@ -16,6 +15,7 @@ from typing import Any, AsyncIterator
 
 import httpx
 
+from .providers import Provider, ProviderStatus, resolve
 from .logging import emit
 from .trace import span
 
@@ -28,13 +28,6 @@ class LLMChunk:
     tool_calls: list[dict[str, Any]] = field(default_factory=list)
     usage: dict[str, int] = field(default_factory=dict)
     text: str = ""
-
-
-class _RetryableStatus(Exception):
-    def __init__(self, status: int, body: str):
-        super().__init__(f"{status}: {body}")
-        self.status = status
-        self.body = body
 
 
 class LLMClient:
@@ -50,7 +43,9 @@ class LLMClient:
         temperature: float = 0.2,
         max_retries: int = 2,
         retry_backoff: float = 0.5,
+        provider: str | Provider = "httpx",
     ) -> None:
+        self.provider = resolve(provider)
         self.base_url = base_url.rstrip("/")
         self.api_key = api_key
         self.model = model
@@ -108,73 +103,42 @@ class LLMClient:
             max_retries=self.max_retries,
         )
 
-        headers = {"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json"}
-
         while True:
             try:
-                async with httpx.AsyncClient(timeout=self.timeout) as client:
-                    with span("llm.request", parent=parent, model=self.model):
-                        async with client.stream(
-                            "POST",
-                            f"{self.base_url}/chat/completions",
-                            json=payload,
-                            headers=headers,
-                        ) as response:
-                            if response.status_code >= 400:
-                                body = (await response.aread()).decode("utf-8", "ignore")[:500]
-                                if (
-                                    response.status_code in RETRYABLE_STATUS
-                                    and attempt < self.max_retries
-                                ):
-                                    raise _RetryableStatus(response.status_code, body)
-                                emit(
-                                    "llm.error",
-                                    level="error",
-                                    status=response.status_code,
-                                    body=body,
-                                )
-                                raise RuntimeError(
-                                    f"模型接口返回 {response.status_code}: {body}"
-                                )
+                with span("llm.request", parent=parent, model=self.model):
+                    async with self.provider.stream(base_url=self.base_url, api_key=self.api_key,
+                                                    timeout=self.timeout, payload=payload) as chunks:
+                        async for chunk in chunks:
+                            if chunk.get("usage"):
+                                usage = chunk["usage"]
 
-                            async for line in response.aiter_lines():
-                                if not line or not line.startswith("data:"):
-                                    continue
-                                data = line[5:].strip()
-                                if data == "[DONE]":
-                                    break
-                                try:
-                                    chunk = json.loads(data)
-                                except json.JSONDecodeError:
-                                    continue
-
-                                if chunk.get("usage"):
-                                    usage = chunk["usage"]
-
-                                for choice in chunk.get("choices", []):
-                                    delta = choice.get("delta") or {}
-                                    content = delta.get("content")
-                                    if content:
-                                        if first_token_at is None:
-                                            first_token_at = time.perf_counter()
-                                        text_parts.append(content)
-                                        emitted = True
-                                        yield LLMChunk(tokens=[content])
-                                    for call in delta.get("tool_calls") or []:
-                                        index = call.get("index", 0)
-                                        slot = calls.setdefault(
-                                            index, {"id": "", "name": "", "arguments": ""}
-                                        )
-                                        if call.get("id"):
-                                            slot["id"] = call["id"]
-                                        function = call.get("function") or {}
-                                        if function.get("name"):
-                                            slot["name"] += function["name"]
-                                        if function.get("arguments"):
-                                            slot["arguments"] += function["arguments"]
+                            for choice in chunk.get("choices", []):
+                                delta = choice.get("delta") or {}
+                                content = delta.get("content")
+                                if content:
+                                    if first_token_at is None:
+                                        first_token_at = time.perf_counter()
+                                    text_parts.append(content)
+                                    emitted = True
+                                    yield LLMChunk(tokens=[content])
+                                for call in delta.get("tool_calls") or []:
+                                    index = call.get("index", 0)
+                                    slot = calls.setdefault(
+                                        index, {"id": "", "name": "", "arguments": ""}
+                                    )
+                                    if call.get("id"):
+                                        slot["id"] = call["id"]
+                                    function = call.get("function") or {}
+                                    if function.get("name"):
+                                        slot["name"] += function["name"]
+                                    if function.get("arguments"):
+                                        slot["arguments"] += function["arguments"]
                 break
 
-            except _RetryableStatus as exc:
+            except ProviderStatus as exc:
+                if exc.status not in RETRYABLE_STATUS or attempt >= self.max_retries or emitted:
+                    emit("llm.error", level="error", status=exc.status)
+                    raise RuntimeError(f"模型接口返回 {exc.status}") from exc
                 attempt += 1
                 await self._sleep_before_retry(attempt, "http_status", exc.status)
                 text_parts.clear()
