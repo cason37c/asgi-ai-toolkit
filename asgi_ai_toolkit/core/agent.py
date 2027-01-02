@@ -5,6 +5,7 @@ import json
 from dataclasses import dataclass
 from typing import Any, AsyncIterator
 
+from .dispatch import invoke
 from .executor import Executor
 from .logging import emit
 from .registry import visible_tools
@@ -36,7 +37,7 @@ class ChatAgent:
         ctx: ToolContext,
     ) -> AsyncIterator[dict[str, Any]]:
         """产出事件：token / tool_start / tool_result / done / error。"""
-        specs = visible_tools(ctx)
+        specs = await invoke(visible_tools, ctx)
         tools = [spec.as_function_schema() for spec in specs] or None
         convo = [{"role": "system", "content": self.config.system_prompt}, *messages]
         tool_calls_total = 0
