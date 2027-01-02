@@ -11,6 +11,7 @@ from pydantic import BaseModel
 from ...core.agent import AgentConfig, ChatAgent
 from ...core.asgi import TraceMiddleware
 from ...core.executor import Executor
+from ...core.dispatch import invoke
 from ...core.registry import describe_tool, visible_tools
 from ...core.spec import ToolContext
 from ...core.trace import collector
@@ -53,10 +54,7 @@ class AIToolkit:
     async def resolve_user(self, request: Request) -> Any:
         if self.user_resolver is None:
             return None
-        value = self.user_resolver(request)
-        if hasattr(value, "__await__"):
-            value = await value
-        return value
+        return await invoke(self.user_resolver, request)
 
     def build_agent(self) -> ChatAgent:
         return ChatAgent(self.llm, executor=self.executor, config=self.agent_config)
@@ -92,14 +90,14 @@ def build_router(ai: AIToolkit) -> APIRouter:
         user = await ai.resolve_user(request)
         surface = request.headers.get("X-AI-Surface") or "app"
         ctx = _context(surface, user, request)
-        return {"surface": surface, "tools": [spec.describe() for spec in visible_tools(ctx)]}
+        return {"surface": surface, "tools": [spec.describe() for spec in await invoke(visible_tools, ctx)]}
 
     @router.get("/tools/{name}")
     async def tool_detail(name: str, request: Request):
         user = await ai.resolve_user(request)
         surface = request.headers.get("X-AI-Surface") or "app"
         ctx = _context(surface, user, request)
-        detail = describe_tool(ctx, name)
+        detail = await invoke(describe_tool, ctx, name)
         if detail is None:
             return JSONResponse({"error": "not_found"}, status_code=404)
         return detail

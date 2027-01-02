@@ -1,6 +1,8 @@
 """工具注册表：注册、按面与权限过滤、关键词查找。"""
 from __future__ import annotations
 
+import inspect
+
 from .logging import emit
 from .spec import ToolContext, ToolSpec
 
@@ -36,7 +38,18 @@ def get(name: str) -> ToolSpec | None:
 
 
 def can_use_tool(spec: ToolSpec, ctx: ToolContext) -> bool:
-    return ctx.surface in spec.surface and (spec.check is None or bool(spec.check(ctx)))
+    if ctx.surface not in spec.surface:
+        return False
+    if spec.check is None:
+        return True
+    decision = spec.check(ctx)
+    # The registry has a synchronous permission contract. Never authorize
+    # a coroutine merely because it is truthy.
+    if inspect.isawaitable(decision):
+        if inspect.iscoroutine(decision):
+            decision.close()
+        return False
+    return bool(decision)
 
 
 def visible_tools(ctx: ToolContext) -> list[ToolSpec]:

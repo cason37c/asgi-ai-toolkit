@@ -12,6 +12,7 @@ from dataclasses import replace
 from typing import Any
 
 from .actions import ActionStore, MemoryActionStore, PendingAction
+from .dispatch import invoke
 from .audit import AuditEntry, AuditSink
 from .logging import emit
 from .policy import apply_policy
@@ -81,7 +82,7 @@ class Executor:
 
         # 1) 权限
         with span("tool.check", tool=spec.name):
-            allowed = can_use_tool(spec, ctx)
+            allowed = await invoke(can_use_tool, spec, ctx)
         emit("tool.check", tool=spec.name, allowed=allowed, skipped=spec.check is None)
         if not allowed:
             return ToolResult.denied(), {}
@@ -104,9 +105,7 @@ class Executor:
             baseline = None
             if spec.guard is not None:
                 try:
-                    baseline = await _maybe_await(
-                        spec.guard.snapshot(ctx, deepcopy(args))
-                    )
+                    baseline = await invoke(spec.guard.snapshot, ctx, deepcopy(args))
                 except Exception as exc:  # noqa: BLE001 - 基线采集失败不阻止生成待确认动作
                     emit(
                         "action.guard_snapshot_failed",
@@ -146,7 +145,7 @@ class Executor:
         run_started = time.perf_counter()
         try:
             with span("tool.run", tool=spec.name):
-                result = await _maybe_await(spec.handler(ctx, args))
+                result = await invoke(spec.handler, ctx, args)
             emit(
                 "tool.run",
                 tool=spec.name,
@@ -170,9 +169,7 @@ class Executor:
 
     async def _meta_for(self, spec: ToolSpec) -> dict[str, FieldMeta]:
         if self.policy_provider is not None:
-            value = self.policy_provider.meta_for(spec)
-            if hasattr(value, "__await__"):
-                value = await value
+            value = await invoke(self.policy_provider.meta_for, spec)
             if value:
                 return value
         return resolve_meta(spec)
@@ -211,7 +208,7 @@ class Executor:
             error=error,
         )
         try:
-            await _maybe_await(self.audit_sink.record(entry))
+            await invoke(self.audit_sink.record, entry)
         except Exception as exc:  # noqa: BLE001 - 审计失败不能影响业务
             emit("audit.error", level="error", error=f"{type(exc).__name__}: {exc}")
 
@@ -234,7 +231,7 @@ class Executor:
         if ok:
             if spec is None or not spec.needs_confirm:
                 return ToolResult.failure("not_found", "待确认工具已不可用")
-            if not can_use_tool(spec, ctx):
+            if not await invoke(can_use_tool, spec, ctx):
                 return ToolResult.denied()
 
         status = "executing" if ok else "rejected"
@@ -252,10 +249,8 @@ class Executor:
             emit("action.decided", action_id=action_id, tool=action.tool, ok=True)
             if spec.guard is not None and action.baseline is not None:
                 try:
-                    recheck = await _maybe_await(
-                        spec.guard.recheck(
-                            action_ctx, deepcopy(action.args), action.baseline
-                        )
+                    recheck = await invoke(
+                        spec.guard.recheck, action_ctx, deepcopy(action.args), action.baseline
                     )
                 except Exception as exc:  # noqa: BLE001
                     emit(
@@ -347,10 +342,7 @@ def _is_masked(meta: FieldMeta) -> bool:
     return getattr(meta, "mask", None) is not None or getattr(meta, "block", False)
 
 
-async def _maybe_await(value):
-    if hasattr(value, "__await__"):
-        return await value
-    return value
+
 
 
 executor = Executor()
